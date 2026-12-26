@@ -1,0 +1,18 @@
+# Security
+
+## Report a vulnerability
+
+Use [GitHub’s private vulnerability report form](https://github.com/linne/folio/security/advisories/new). If the form is unavailable, ask the maintainers for a private reporting channel without disclosing the vulnerability in a public issue.
+
+Include the affected version, browser, deployment type, impact and a minimal reproduction using the fictional catalog. Remove hostnames, private URLs, request headers, email addresses, credentials, real titles and screenshots of personal accounts. Never attach a real library or database.
+
+## Supported deployments
+
+Use the latest version on `main` while Folio is in the 0.x series. Run one instance per owner behind a trusted private HTTPS origin. The public demo is a separate static site. Never point it at a live backend.
+
+- Keep the Docker port on host loopback. Use a dedicated private hostname and an access-controlled proxy. Disable request body logging and API caching at the proxy.
+- Grant the Calibre account only the permissions needed for catalog access and downloads. Anyone who signs in through the optional direct OPDS login has full Folio owner access.
+- Protect the SQLite volume, configuration and backups. The upstream password is encrypted. Indexed titles and metadata are readable by a server administrator. Store the encryption key separately from database snapshots.
+- If a device is lost, [revoke sessions](docs/operations.md#update-and-uninstall). For a suspected credential leak, isolate Folio, rotate the affected keys and upstream credentials, and reconfigure the connection. Disconnect before replacing the storage key. Keep a protected recovery copy first.
+
+See [operations](docs/operations.md) for installation, backup and recovery commands.

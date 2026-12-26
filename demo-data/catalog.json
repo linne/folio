@@ -1,0 +1,214 @@
+{
+  "schema": 1,
+  "fictional": true,
+  "books": [
+    {
+      "id": "sample-01",
+      "title": "The Long Tide",
+      "authors": [
+        "Ines Vale"
+      ],
+      "summary": "A cartographer returns to the island where she grew up, just as the sea begins to redraw its shores.",
+      "cover": "covers/cover-01.png",
+      "formats": [
+        {
+          "format": "epub",
+          "file": "files/book-01.epub"
+        },
+        {
+          "format": "pdf",
+          "file": "files/book-01.pdf"
+        }
+      ],
+      "rating": 4.32,
+      "ratingCount": 18406
+    },
+    {
+      "id": "sample-02",
+      "title": "Shape of Quiet",
+      "authors": [
+        "Milo Arden"
+      ],
+      "summary": "A field guide to the silences we make, from the quiet of a city at dawn to the pause between two notes.",
+      "cover": "covers/cover-02.png",
+      "formats": [
+        {
+          "format": "epub",
+          "file": "files/book-02.epub"
+        }
+      ],
+      "rating": 4.18,
+      "ratingCount": null
+    },
+    {
+      "id": "sample-03",
+      "title": "After the Orchard",
+      "authors": [
+        "Ada Wren"
+      ],
+      "summary": "Two sisters inherit a single row of pear trees and a ledger full of names.",
+      "cover": "covers/cover-03.png",
+      "formats": [
+        {
+          "format": "epub",
+          "file": "files/book-03.epub"
+        }
+      ],
+      "rating": 4.07,
+      "ratingCount": 1280
+    },
+    {
+      "id": "sample-04",
+      "title": "Far Bearings",
+      "authors": [
+        "Tomás Oren"
+      ],
+      "summary": "A year of navigating without a screen, told in twelve journeys.",
+      "cover": "covers/cover-04.png",
+      "formats": [
+        {
+          "format": "pdf",
+          "file": "files/book-04.pdf"
+        }
+      ],
+      "rating": 4.51,
+      "ratingCount": null
+    },
+    {
+      "id": "sample-05",
+      "title": "Small Hours",
+      "authors": [
+        "June Alcott"
+      ],
+      "summary": "The night shift at a small hotel hears the stories no one tells in daylight.",
+      "cover": "covers/cover-05.png",
+      "formats": [
+        {
+          "format": "epub",
+          "file": "files/book-05.epub"
+        }
+      ],
+      "rating": 3.94,
+      "ratingCount": 2371
+    },
+    {
+      "id": "sample-06",
+      "title": "A Soft Geometry",
+      "authors": [
+        "Noor Dalen"
+      ],
+      "summary": "On the surprising shapes that make a room feel like home.",
+      "cover": "covers/cover-06.png",
+      "formats": [
+        {
+          "format": "epub",
+          "file": "files/book-06.epub"
+        }
+      ],
+      "rating": null,
+      "ratingCount": null
+    },
+    {
+      "id": "sample-07",
+      "title": "Drift Atlas",
+      "authors": [
+        "Luca Serrat"
+      ],
+      "summary": "An atlas of islands that appear and disappear with the tide.",
+      "cover": "covers/cover-07.png",
+      "formats": [
+        {
+          "format": "epub",
+          "file": "files/book-07.epub"
+        }
+      ],
+      "rating": 4.26,
+      "ratingCount": 4177
+    },
+    {
+      "id": "sample-08",
+      "title": "Ways of Seeing Rain",
+      "authors": [
+        "Leah Voss"
+      ],
+      "summary": "A collection of essays about the weather we remember.",
+      "cover": "covers/cover-08.png",
+      "formats": [
+        {
+          "format": "epub",
+          "file": "files/book-08.epub"
+        }
+      ],
+      "rating": 4.11,
+      "ratingCount": null
+    },
+    {
+      "id": "sample-09",
+      "title": "The Last Acre",
+      "authors": [
+        "Theo Moss"
+      ],
+      "summary": "Four neighbours try to save a common garden at the edge of a growing town.",
+      "cover": "covers/cover-09.png",
+      "formats": [
+        {
+          "format": "epub",
+          "file": "files/book-09.epub"
+        }
+      ],
+      "rating": null,
+      "ratingCount": null
+    },
+    {
+      "id": "sample-10",
+      "title": "Night Ferries",
+      "authors": [
+        "Nina Pare"
+      ],
+      "summary": "Twenty crossings, one night crew and a changing coastline.",
+      "cover": "covers/cover-10.png",
+      "formats": [
+        {
+          "format": "epub",
+          "file": "files/book-10.epub"
+        }
+      ],
+      "rating": 4.38,
+      "ratingCount": 8412
+    },
+    {
+      "id": "sample-11",
+      "title": "Common Ground",
+      "authors": [
+        "Ren Ito"
+      ],
+      "summary": "How small public spaces hold communities together.",
+      "cover": "covers/cover-11.png",
+      "formats": [
+        {
+          "format": "epub",
+          "file": "files/book-11.epub"
+        }
+      ],
+      "rating": 4.16,
+      "ratingCount": null
+    },
+    {
+      "id": "sample-12",
+      "title": "A Minor Season",
+      "authors": [
+        "Elle Rivet"
+      ],
+      "summary": "A summer spent with an amateur orchestra in the mountains.",
+      "cover": "covers/cover-12.png",
+      "formats": [
+        {
+          "format": "epub",
+          "file": "files/book-12.epub"
+        }
+      ],
+      "rating": null,
+      "ratingCount": null
+    }
+  ]
+}

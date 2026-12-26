@@ -1,0 +1,10 @@
+﻿Book Id,Title,Author,ISBN,ISBN13,My Rating,Average Rating,My Review
+9000000000000061,A Soft Geometry,Noor Dalen,,,5,4.8,Missing keys on the Calibre book
+9000000000000042,Shape of Quiet,Milo Arden,,9780000000026,3,4.6,Conflicting book ID
+9000000000000043,Far Bearings,Tomás Oren,,9780000000040,4,0,Invalid average
+9000000000000044,The Last Acre,Theo Moss,,9780000000095,0,4.2,Ambiguous ISBN
+9000000000000045,The Last Acre,Theo Moss,,9780000000095,1,4.5,Ambiguous ISBN
+9000000000000046,A Minor Season,Elle Rivet,,9780000000126,5,4.6,Invalid ISBN checksum
+9000000000000047,Common Ground,Ren Ito,,9780000000118,5,5.7,Out of range
+9000000000000048,Ways of Seeing Rain,Leah Voss,,9780000000088,4,,"No community score
+Second line, still private"

@@ -1,0 +1,17 @@
+**
+!package.json
+!package-lock.json
+!tsconfig.json
+!client/
+!client/shared/
+!client/shared/**
+!client/private/
+!client/private/**
+!scripts/
+!scripts/build.mjs
+!server/
+!server/**
+
+!scripts/backup.mjs
+!LICENSE
+!THIRD_PARTY_NOTICES.txt

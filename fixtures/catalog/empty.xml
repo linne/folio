@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:dcterms="http://purl.org/dc/terms/">
+  <id>urn:folio:demo:books</id>
+  <title>Folio sample library</title>
+  <updated>2026-01-20T00:00:00Z</updated><author><name>Folio</name></author>
+  <link rel="start" href="/opds" type="application/atom+xml"/>
+
+</feed>

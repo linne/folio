@@ -1,0 +1,8 @@
+demo-data/** -text
+fixtures/** -text
+tools/demo-assets.json text eol=lf
+*.png binary
+*.epub binary
+*.pdf binary
+fixtures/ratings/*.csv whitespace=cr-at-eol
+*.sh text eol=lf

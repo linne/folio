@@ -1,0 +1,43 @@
+name: Bug report
+description: Describe a problem you can reproduce with fictional books.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use the sample library or a synthetic OPDS feed. Keep personal data and configuration out of issues. Please [report security concerns privately](https://github.com/linne/folio/security/advisories/new).
+  - type: input
+    id: version
+    attributes:
+      label: Folio version or commit
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Where did it happen?
+      options:
+        - Static demo
+        - Calibre Content Server
+        - Calibre-Web
+        - Other OPDS server
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Browser, device and server version
+      description: Omit device names, hostnames and addresses.
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Describe steps with the fictional sample library where possible.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: What did you expect and what happened?
+    validations:
+      required: true

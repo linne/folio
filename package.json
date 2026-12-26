@@ -1,0 +1,66 @@
+{
+  "name": "folio",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A self-hosted, mobile-first Calibre companion for browsing books and sending them to Kindle.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/linne/folio.git"
+  },
+  "bugs": {
+    "url": "https://github.com/linne/folio/issues"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=24.14"
+  },
+  "scripts": {
+    "demo": "npm run build:demo && npm run audit:demo && npm run preview:demo",
+    "fixtures": "python3 -B tools/check_fixtures.py && python3 -B tools/check_demo.py",
+    "check": "tsc --noEmit",
+    "verify": "npm run fixtures && npm run build && npm test && npm run test:e2e && npm run pack:demo",
+    "build": "npm run check && npm run build:private && npm run build:demo && npm run audit:demo",
+    "build:demo": "node scripts/build.mjs demo",
+    "preview:demo": "node scripts/static.mjs",
+    "audit:demo": "node scripts/audit.mjs",
+    "build:private": "node scripts/build.mjs private",
+    "start": "node server/main.ts",
+    "test": "node --test --test-concurrency=1 tests/*.test.ts",
+    "test:e2e": "node tests/browsers.mjs",
+    "format": "prettier --write client server scripts tests",
+    "pack:demo": "python3 -B scripts/pack.py",
+    "notices": "node scripts/notices.mjs"
+  },
+  "dependencies": {
+    "@fastify/cookie": "11.1.6",
+    "@fastify/rate-limit": "11.3.1",
+    "@fastify/static": "11.0.0",
+    "@fontsource/dm-sans": "6.0.0",
+    "@fontsource/fraunces": "6.0.0",
+    "content-disposition": "3.1.0",
+    "fastify": "5.12.10",
+    "htmlparser2": "12.0.0",
+    "lucide-react": "1.96.0",
+    "nodemailer": "11.4.0",
+    "papaparse": "5.7.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "saxes": "6.0.0"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@types/node": "24.19.5",
+    "@types/nodemailer": "8.0.2",
+    "@types/papaparse": "5.5.3",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@types/smtp-server": "3.5.13",
+    "playwright": "1.66.1",
+    "prettier": "3.10.3",
+    "sharp": "0.35.6",
+    "smtp-server": "3.23.4",
+    "typescript": "7.1.2",
+    "vite": "8.4.6"
+  }
+}

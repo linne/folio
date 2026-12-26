@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:dcterms="http://purl.org/dc/terms/">
+  <id>urn:folio:demo:books</id>
+  <title>Folio sample library</title>
+  <updated>2026-01-20T00:00:00Z</updated><author><name>Folio</name></author>
+  <link rel="start" href="/opds" type="application/atom+xml"/>
+  <link rel="next" href="?offset=6" type="application/atom+xml"/>
+  <entry>
+    <id>urn:uuid:00000000-0000-4000-8000-000000000001</id>
+    <title>The Long Tide</title><updated>2026-01-19T00:00:00Z</updated>
+    <author><name>Ines Vale</name></author>
+    <summary>A cartographer returns to the island where she grew up, just as the sea begins to redraw its shores.</summary>
+    <link rel="http://opds-spec.org/image/thumbnail" type="image/png" href="/opds/cover/1"/>
+    <link rel="http://opds-spec.org/acquisition" type="application/epub+zip" href="/opds/download/1/epub/" length="1465"/>
+    <link rel="http://opds-spec.org/acquisition" type="application/pdf" href="/opds/download/1/pdf/" length="1905"/>
+  </entry>
+  <entry>
+    <id>urn:uuid:00000000-0000-4000-8000-000000000002</id>
+    <title>Shape of Quiet</title><updated>2026-01-18T00:00:00Z</updated>
+    <author><name>Milo Arden</name></author>
+    <summary>A field guide to the silences we make, from the quiet of a city at dawn to the pause between two notes.</summary>
+    <link rel="http://opds-spec.org/image/thumbnail" type="image/png" href="/opds/cover/2"/>
+    <link rel="http://opds-spec.org/acquisition" type="application/epub+zip" href="/opds/download/2/epub/" length="1468"/>
+  </entry>
+  <entry>
+    <id>urn:uuid:00000000-0000-4000-8000-000000000003</id>
+    <title>After the Orchard</title><updated>2026-01-17T00:00:00Z</updated>
+    <author><name>Ada Wren</name></author>
+    <summary>Two sisters inherit a single row of pear trees and a ledger full of names.</summary>
+    <link rel="http://opds-spec.org/image/thumbnail" type="image/png" href="/opds/cover/3"/>
+    <link rel="http://opds-spec.org/acquisition" type="application/epub+zip" href="/opds/download/3/epub/"/>
+  </entry>
+  <entry>
+    <id>urn:uuid:00000000-0000-4000-8000-000000000004</id>
+    <title>Far Bearings</title><updated>2026-01-16T00:00:00Z</updated>
+    <author><name>Tomás Oren</name></author>
+    <summary>A year of navigating without a screen, told in twelve journeys.</summary>
+    <link rel="http://opds-spec.org/image/thumbnail" type="image/png" href="/opds/cover/4"/>
+    <dcterms:identifier>urn:isbn:9780000000040</dcterms:identifier>
+    <link rel="http://opds-spec.org/acquisition" type="application/pdf" href="/opds/download/4/pdf/" length="1879"/>
+  </entry>
+  <entry>
+    <id>urn:uuid:00000000-0000-4000-8000-000000000005</id>
+    <title>Small Hours</title><updated>2026-01-15T00:00:00Z</updated>
+    <author><name>June Alcott</name></author>
+    <summary>The night shift at a small hotel hears the stories no one tells in daylight.</summary>
+    <link rel="http://opds-spec.org/image/thumbnail" type="image/png" href="/opds/cover/5"/>
+    <link rel="http://opds-spec.org/acquisition" type="application/epub+zip" href="/opds/download/5/epub/" length="1454"/>
+  </entry>
+  <entry>
+    <id>urn:uuid:00000000-0000-4000-8000-000000000006</id>
+    <title>A Soft Geometry</title><updated>2026-01-14T00:00:00Z</updated>
+    <author><name>Noor Dalen</name></author>
+    <summary>On the surprising shapes that make a room feel like home.</summary>
+    <link rel="http://opds-spec.org/image/thumbnail" type="image/png" href="/opds/cover/6"/>
+    <link rel="http://opds-spec.org/acquisition" type="application/epub+zip" href="/opds/download/6/epub/" length="1448"/>
+  </entry>
+</feed>

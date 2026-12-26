@@ -1,0 +1,15 @@
+main {
+  font: 1.05rem system-ui;
+  text-align: center;
+  padding: 21vh 7vw;
+  color: #18201e;
+}
+h1 {
+  font: 2.25rem Georgia;
+}
+a {
+  color: #07594a;
+  padding: 15px;
+  display: inline-block;
+  font-weight: bold;
+}

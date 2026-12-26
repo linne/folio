@@ -1,0 +1,177 @@
+.checking #root {
+  visibility: hidden;
+}
+.entry {
+  margin: auto;
+  max-width: 460px;
+  padding: calc(clamp(20px, 5dvh, 54px) + var(--safe)) 24px
+    calc(22px + var(--bottom));
+}
+.entry .brand {
+  margin-bottom: clamp(20px, 4dvh, 38px);
+}
+.entry h1 {
+  font-size: 2rem;
+}
+.entry > p {
+  margin-bottom: 24px;
+}
+.entry label {
+  display: block;
+  margin: 19px 0;
+  font-weight: 700;
+  font-size: 0.93rem;
+}
+.entry input,
+.entry select,
+.sheet input:not([type="checkbox"], [type="file"]) {
+  display: block;
+  border: 1px solid #b5c7bc;
+  border-radius: 12px;
+  min-height: 52px;
+  margin-top: 7px;
+  background: white;
+  font-weight: 400;
+  padding: 12px 14px;
+  width: 100%;
+}
+.entry .primary {
+  margin: 28px 0 8px;
+}
+.entry .alternate {
+  display: flex;
+  width: 100%;
+  font-size: 0.94rem;
+}
+.entry .optional {
+  font-weight: 400;
+  color: var(--muted);
+}
+.entry .secret label {
+  margin-bottom: 0;
+}
+.entry input[type="url"] {
+  font-size: 1rem;
+  letter-spacing: -0.015em;
+}
+.catalog-name,
+.catalog-url {
+  overflow-wrap: anywhere;
+}
+.password {
+  display: block;
+  position: relative;
+}
+.password input {
+  padding-right: 48px;
+}
+.password button {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  color: var(--muted);
+}
+@media (max-height: 660px) {
+  .entry .brand {
+    margin-bottom: 14px;
+    font-size: 1.5rem;
+  }
+  .entry h1 {
+    font-size: 1.625rem;
+  }
+  .screen .entry > p {
+    margin: 6px 0 14px;
+  }
+  .entry label {
+    margin: 11px 0;
+  }
+  .entry input {
+    margin-top: 4px;
+    padding-block: 9px;
+    min-height: 46px;
+  }
+  .password button {
+    top: 1px;
+  }
+  .entry .primary {
+    min-height: 48px;
+    margin-top: 18px;
+  }
+}
+.error,
+.sheet .error,
+.screen .error,
+.sheet .danger {
+  color: #962921;
+}
+.notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-radius: 14px;
+  background: #f8f3e8;
+  padding: 12px 14px;
+  margin-bottom: 20px;
+  gap: 10px;
+}
+.notice small {
+  display: block;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.preferences .sheet h3 {
+  margin-top: 23px;
+}
+.preferences .sheet p {
+  margin-bottom: 8px;
+}
+.upload,
+.check {
+  display: flex;
+  align-items: center;
+  position: relative;
+  min-height: 46px;
+  color: var(--green);
+  font-weight: bold;
+  gap: 10px;
+  cursor: pointer;
+}
+.upload {
+  justify-content: center;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+}
+.upload input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  cursor: pointer;
+}
+.upload:focus-within {
+  outline: 3px solid var(--green);
+}
+.check input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--green);
+}
+.example {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 0.92rem;
+  margin: 12px 0;
+}
+.example .cover {
+  width: 36px;
+  flex: none;
+}
+.example .rating {
+  margin-left: auto;
+}
+@media (max-width: 599px) {
+  .screen .entry {
+    padding-inline: var(--pad);
+  }
+}

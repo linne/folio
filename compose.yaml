@@ -1,0 +1,52 @@
+name: folio
+services:
+  folio:
+    image: ${FOLIO_IMAGE:-folio:local}
+    build:
+      context: .
+    restart: unless-stopped
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    init: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777,noexec,nosuid
+    environment:
+      FOLIO_ORIGIN: ${FOLIO_ORIGIN:?Set FOLIO_ORIGIN}
+      CALIBRE_BASE_URL: ${CALIBRE_BASE_URL:?Set CALIBRE_BASE_URL}
+      CALIBRE_OPDS_ALIAS: ${CALIBRE_OPDS_ALIAS:-}
+      FOLIO_OPDS_LOGIN_USER_FILE: ${FOLIO_OPDS_LOGIN_USER_FILE:-}
+      CALIBRE_IP: ${CALIBRE_IP:-}
+      CALIBRE_SOCKET: ${CALIBRE_SOCKET:-}
+      CALIBRE_METADATA_FILE: ${CALIBRE_METADATA_FILE:-}
+      FOLIO_SESSION_DAYS: ${FOLIO_SESSION_DAYS:-30}
+      FOLIO_OWNER_KEY_FILE: /run/secrets/owner
+      FOLIO_DATA_KEY_FILE: /run/secrets/storage
+      KINDLE_TO: ${KINDLE_TO:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD_FILE: /run/secrets/smtp
+      SMTP_MAX_MESSAGE_BYTES: ${SMTP_MAX_MESSAGE_BYTES:-25000000}
+      AMAZON_STORE: ${AMAZON_STORE:-com}
+    ports:
+      - "127.0.0.1:${FOLIO_PORT:-4318}:3000"
+    volumes:
+      - library:/data
+      - ./metadata:/metadata:ro
+    secrets: [owner, storage, smtp]
+    logging:
+      options:
+        max-size: 5m
+        max-file: "2"
+secrets:
+  owner:
+    file: ./secrets/owner
+  storage:
+    file: ./secrets/storage
+  smtp:
+    file: ./secrets/smtp
+volumes:
+  library: {}
