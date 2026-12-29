@@ -5,13 +5,12 @@ import { Modal, Rating } from "../shared/ui";
 import { api, message, type Status } from "./api";
 
 export function BookScore({
-  initial,
+  book: b,
   update,
 }: {
-  initial: Book;
-  update: (s: Status) => void;
+  book: Book;
+  update: (s: Status, saved: Book) => void;
 }) {
-  const [b, setBook] = useState(initial);
   const [open, setOpen] = useState(false);
   const [link, setLink] = useState("");
   const [busy, setBusy] = useState(false);
@@ -38,8 +37,7 @@ export function BookScore({
         controller.signal,
       );
       if (controller.signal.aborted) return;
-      setBook(result.book);
-      update(result.status);
+      update(result.status, result.book);
       setOpen(false);
     } catch (e) {
       if (!controller.signal.aborted) fail(message(e));

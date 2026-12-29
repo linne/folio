@@ -8,6 +8,15 @@ for (const engine of [chromium, webkit]) {
   f.config.apiShKey = "fixture-key-never-sent";
   const { app, lib } = await buildApp(f.config);
   const url = f.config.origin;
+  let blockDetail;
+  app.addHook("onRequest", async (request) => {
+    if (
+      blockDetail &&
+      request.method === "GET" &&
+      /^\/api\/books\/[\w-]+$/.test(request.url)
+    )
+      await blockDetail;
+  });
   await app.listen({ port: Number(new URL(url).port), host: "127.0.0.1" });
   const browser = await engine.launch();
   const original = globalThis.fetch;
@@ -63,10 +72,19 @@ for (const engine of [chromium, webkit]) {
     await role("Check and save rating").click();
     await page.getByText(/verify this edition/).waitFor();
     assert.equal(lib.status().lookupCount, 0);
-    await role("Check and save rating").click();
-    await page.getByText(/From API.SH/).waitFor();
-    assert.match(await page.locator(".detail .stats").innerText(), /4\.70/);
-    assert.match(await page.locator(".score").innerText(), /167 ratings/);
+    // Hold the background detail refresh. A successful lookup must update
+    // the source, count and rating atomically from the POST response.
+    const gate = Promise.withResolvers();
+    blockDetail = gate.promise;
+    try {
+      await role("Check and save rating").click();
+      await page.getByText(/From API.SH/).waitFor();
+      assert.match(await page.locator(".detail .stats").innerText(), /4\.70/);
+      assert.match(await page.locator(".score").innerText(), /167 ratings/);
+    } finally {
+      gate.resolve();
+      blockDetail = undefined;
+    }
     await shot("result");
     await role("Back").click();
     await page.locator(".detail").waitFor({ state: "detached" });

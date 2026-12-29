@@ -481,7 +481,14 @@ export function Workspace({
       />
     ),
     score: (b) => (
-      <BookScore key={b.id + "-" + b.rating} initial={b} update={update} />
+      <BookScore
+        key={b.id}
+        book={b}
+        update={(status, book) => {
+          catalog.applyRating(book);
+          update(status);
+        }}
+      />
     ),
     download: (format, primary) => (
       <Download format={format} primary={primary} />

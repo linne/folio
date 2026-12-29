@@ -77,6 +77,14 @@ export function useCatalog(revision: string) {
       b.id === inspectId ? { ...b, ...detail, detailLoaded: true } : b,
     );
   }, [books, detail, inspectId]);
+  // The lookup response already contains the committed score. Publish it
+  // to the detail and shelf together before the revision refresh completes.
+  const applyRating = useCallback((book: Book) => {
+    setDetail((old) => (old?.id === book.id ? book : old));
+    setItems((old) =>
+      old.map((b) => (b.id === book.id ? { ...b, rating: book.rating } : b)),
+    );
+  }, []);
   const refresh = useCallback(() => reload((n) => n + 1), []);
   return {
     books,
@@ -84,6 +92,7 @@ export function useCatalog(revision: string) {
     loading,
     error,
     inspect,
+    applyRating,
     detailError,
     retryDetail: () => again((n) => n + 1),
     refresh,
