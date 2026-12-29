@@ -3,7 +3,7 @@ import { Eye, EyeOff } from "lucide-react";
 import { Brand } from "../shared/ui";
 import { api, message, type Status, type Session } from "./api";
 
-type LoginInfo = { url?: string; setup?: boolean };
+type LoginInfo = { url?: string; setup?: boolean; managed?: boolean };
 type Choices = { choices: { id: string; title: string }[]; depth: number };
 type Mode =
   | {
@@ -63,7 +63,7 @@ export function Connect({
   return (
     <Login
       kind="connection"
-      info={{ url: active.opdsUrl, setup: true }}
+      info={{ url: active.opdsUrl, setup: true, managed: active.managed }}
       done={done}
     />
   );
@@ -153,47 +153,54 @@ function Login({ kind, done, info, toggle }: Mode) {
                 </label>
               </>
             )}
-            <label>
-              Username{!direct && <span className="optional"> (optional)</span>}
-              <input
-                name="username"
-                autoComplete="off"
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
-                required={direct}
-                maxLength={256}
-                enterKeyHint="next"
-              />
-            </label>
-            <div className="secret">
-              <label htmlFor="catalog-password">
-                Password
-                {!direct && <span className="optional"> (optional)</span>}
-              </label>
-              <div className="password">
-                <input
-                  id="catalog-password"
-                  name="password"
-                  autoComplete="off"
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  required={direct}
-                  maxLength={1024}
-                  enterKeyHint="go"
-                  type={visible ? "text" : "password"}
-                />
-                <button
-                  type="button"
-                  className="icon"
-                  aria-label={visible ? "Hide password" : "Show password"}
-                  onClick={() => show(!visible)}
-                >
-                  {visible ? <EyeOff /> : <Eye />}
-                </button>
-              </div>
-            </div>
+            {info.managed ? (
+              <p>Calibre sign-in is managed on your server.</p>
+            ) : (
+              <>
+                <label>
+                  Username
+                  {!direct && <span className="optional"> (optional)</span>}
+                  <input
+                    name="username"
+                    autoComplete="off"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    required={direct}
+                    maxLength={256}
+                    enterKeyHint="next"
+                  />
+                </label>
+                <div className="secret">
+                  <label htmlFor="catalog-password">
+                    Password
+                    {!direct && <span className="optional"> (optional)</span>}
+                  </label>
+                  <div className="password">
+                    <input
+                      id="catalog-password"
+                      name="password"
+                      autoComplete="off"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      required={direct}
+                      maxLength={1024}
+                      enterKeyHint="go"
+                      type={visible ? "text" : "password"}
+                    />
+                    <button
+                      type="button"
+                      className="icon"
+                      aria-label={visible ? "Hide password" : "Show password"}
+                      onClick={() => show(!visible)}
+                    >
+                      {visible ? <EyeOff /> : <Eye />}
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
             {options.length > 0 && (
               <label>
                 Choose a complete library

@@ -1,6 +1,8 @@
-import type { Book } from "../shared/model";
+import type { Book, DeliveryIssue } from "../shared/model";
 export type Status = {
   connected: boolean;
+  managed?: boolean;
+  deliveryIssues?: DeliveryIssue[];
   integrations?: boolean;
   opdsUrl: string;
   catalogName: string;

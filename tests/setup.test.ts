@@ -35,7 +35,7 @@ function setup() {
   };
 }
 test("Guided installation creates private config once and supports prebuilt and local images", (t) => {
-  for (const choice of ["Y", "n"]) {
+  for (const choice of ["Y", "n", ""]) {
     const f = setup();
     t.after(f.close);
     const input =
@@ -51,9 +51,10 @@ test("Guided installation creates private config once and supports prebuilt and 
       env,
       /CALIBRE_BASE_URL=https:\/\/books.example.test\/prefix\/opds\n/,
     );
+    assert(env.includes("FOLIO_IMAGE=folio:2.2.0"));
     assert(
-      env.includes(
-        choice === "Y" ? "FOLIO_IMAGE=folio:2.1.0" : "FOLIO_IMAGE=folio:local",
+      result.stdout.includes(
+        choice === "Y" ? "scripts/load-image.sh" : "--build --wait",
       ),
     );
     assert.equal(statSync(join(f.cwd, ".env")).mode & 0o777, 0o600);
@@ -104,7 +105,7 @@ test("Release installer selects the daemon architecture and refuses an invalid c
   version) echo arm64 ;;
   image) case "$2" in
    inspect) [ -f "$DEST/loaded" ] && echo linux/arm64 ;;
-   load) [ "$4" = folio-2.1.0-linux-arm64.tar.gz ] && touch "$DEST/loaded" ;;
+   load) [ "$4" = folio-2.2.0-linux-arm64.tar.gz ] && touch "$DEST/loaded" ;;
   esac ;;
  esac`,
   );
@@ -112,8 +113,8 @@ test("Release installer selects the daemon architecture and refuses an invalid c
     "curl",
     `while [ "$1" != "--output" ]; do shift; done
  case "$2" in
-  SHA256SUMS) printf '%s  %s\\n' "$SUM" folio-2.1.0-linux-arm64.tar.gz > "$2" ;;
-  folio-2.1.0-linux-arm64.tar.gz) printf 'fixture' > "$2" ;;
+  SHA256SUMS) printf '%s  %s\\n' "$SUM" folio-2.2.0-linux-arm64.tar.gz > "$2" ;;
+  folio-2.2.0-linux-arm64.tar.gz) printf 'fixture' > "$2" ;;
   *) exit 1 ;;
  esac`,
   );

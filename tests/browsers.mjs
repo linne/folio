@@ -25,7 +25,7 @@ async function verify(engine) {
         );
         await page.locator(".grid .card").nth(9).waitFor();
         assert.equal(await page.locator(".grid .card").count(), 10);
-        assert.equal(await page.locator(".grid .rating").count(), 0);
+        assert.equal(await page.locator(".grid .rating").count(), 8);
         assert.equal(await page.locator(".sidebar").isVisible(), desktop);
         assert.equal(await page.locator(".tabbar").isVisible(), !desktop);
         await snap("shelf");
@@ -56,7 +56,7 @@ async function verify(engine) {
         await page.locator("dialog").waitFor({ state: "detached" });
         await page.keyboard.press("Escape");
         await page.locator(".detail").waitFor({ state: "detached" });
-        await btn("Discover").click();
+        await btn("Search").click();
         await snap("discover");
         await btn("Audiobooks").click();
         await snap("listen");
@@ -65,16 +65,16 @@ async function verify(engine) {
           .filter({ hasText: "A Minor Season" })
           .first()
           .click();
-        await btn("Get Audiobook").waitFor();
+        await btn("Add to Audiobookshelf").waitFor();
         await snap("recording");
         await btn("Back").click();
         await page.locator(".detail").waitFor({ state: "detached" });
-        await btn("Search").click();
+        await btn("All").click();
         await page.getByRole("searchbox").fill("drift atlas");
         await page.locator(".result").first().waitFor();
         await snap("search");
         await page.locator(".hit").first().click();
-        await btn("Get Book").waitFor();
+        await btn("Add to Library").waitFor();
         await snap("book");
         assert(
           await page.locator(".detail .synopsis").evaluate((el) => {
@@ -87,7 +87,7 @@ async function verify(engine) {
           }),
           "Search bar covers detail content",
         );
-        await btn("Change edition (3)").click();
+        await btn("Change edition (3 available)").click();
         await snap("choose");
         await btn("Download Selected Edition").click();
         await page.locator(".activity-pill:visible").waitFor();

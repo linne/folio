@@ -2,7 +2,7 @@
 # Load a versioned GitHub Release asset into Docker without starting a container.
 set -eu
 umask 077
-version=2.1.0
+version=2.2.0
 base=https://github.com/linne/folio/releases/download/v$version
 case "$(docker version --format '{{.Server.Arch}}')" in
   x86_64|amd64) arch=amd64 ;;

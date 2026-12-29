@@ -86,9 +86,14 @@ export async function instrument(
       }
       return {
         bad,
-        leaks: document.body.innerText.match(
-          /shelfmark|calibre|audiobookshelf|simulate download|indexer|torrent|\bnzb\b/gi,
-        ),
+        leaks: document.body.innerText
+          .replace(
+            /(?:Listen in |Add to )Audiobookshelf|Audiobookshelf preview/g,
+            "",
+          )
+          .match(
+            /shelfmark|calibre|audiobookshelf|simulate download|indexer|torrent|\bnzb\b/gi,
+          ),
       };
     });
     if (bad.length || leaks) issues.push([name, bad.slice(0, 4), leaks]);

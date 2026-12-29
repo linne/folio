@@ -30,6 +30,12 @@ Never run a public wildcard rule for this service. A proxy in a different contai
 
 Put a private TLS reverse proxy on the Calibre host. Forward the OPDS mount to the existing local HTTP listener, preserve the path and authorization header and use a certificate the Folio container trusts. Make the new hostname resolvable from the container. Keep the browser-facing Folio origin separate. A container cannot reach a host service through its own loopback address.
 
+## Operator-managed OPDS account
+
+For declarative startup, configure `CALIBRE_USERNAME` and mount a dedicated password file under `services.folio.volumes`, e.g. `./secrets/calibre:/run/secrets/calibre:ro`. Set `CALIBRE_PASSWORD_FILE=/run/secrets/calibre` in `.env`. Use the same permissions as the other secrets. An empty database attempts first connection at startup. Use the owner key and choose a library in the form if the feed lists multiple catalogs. If setup cannot reach Calibre, sign in and retry once the server is reachable.
+
+Operator credentials take precedence over the connection form and override the saved password for that account. Removing the override returns to the previously encrypted password. Keep the same pinned source and username. Back up first if changing accounts. Remove managed settings before disconnecting if the next boot should remain unconfigured. Do not combine this option with direct sign-in.
+
 ## Direct OPDS sign-in
 
 By default Folio requires its owner key. On a private installation with one trusted Calibre account, you can also let that account open Folio directly. Anyone who authenticates as that account will have full Folio owner access. Prefer a dedicated account with read and download rights. Keep the Folio owner key available for recovery.
@@ -50,7 +56,7 @@ By default Folio requires its owner key. On a private installation with one trus
 
 ## Verification
 
-Run `docker compose ps` and check that the app is healthy. `curl -fsS http://127.0.0.1:4318/health` on the host should return a small success object. An anonymous request to `/api/library` must return HTTP 401 with no-store. Verify the HTTPS URL from a permitted second device with ordinary certificate checks. Check that no wildcard port was published. Test Wi-Fi, cellular with VPN, and standalone launch separately. The readiness check does not depend on Calibre.
+Run `docker compose ps` and check that the app is healthy. `curl -fsS http://127.0.0.1:4318/api/health` on the host returns the version and redacted integration status. The legacy `/health` liveness route remains available. Test individual services in Settings. Keep the original Host and Authorization headers for `/mcp` and `/api/v1`, disable buffering for SSE and avoid logging private searches. An anonymous request to `/api/library` must return HTTP 401 with no-store. Verify the HTTPS URL from a permitted second device with ordinary certificate checks. Check that no wildcard port was published. Test Wi-Fi, cellular with VPN, and standalone launch separately. The readiness check does not depend on Calibre.
 
 ## Metadata
 
@@ -78,7 +84,7 @@ Find the Kindle address for your device and approve the sending address in your 
 | SMTP_MAX_MESSAGE_BYTES | Default 25000000 including MIME encoding, hard ceiling 50000000 |
 | AMAZON_STORE | Default com, or a supported suffix such as de or co.uk |
 
-Enter only the SMTP password into `secrets/smtp` with a private editor. Keep mode 0600 and ownership readable by UID 1000. Recreate the app with `docker compose up -d --force-recreate folio`. In **Settings → Kindle**, choose whether email should appear first. Sending always needs an explicit confirmation. If a result is unknown, check your Kindle library before trying again. Reopening Folio does not retry.
+Enter only the SMTP password into `secrets/smtp` with a private editor. Keep mode 0600 and ownership readable by UID 1000. Recreate the app with `docker compose up -d --force-recreate folio`. In **Settings → Kindle**, choose whether email should appear first. The UI asks for confirmation before each email. With private automation enabled, the authenticated write request authorizes one submission to this same fixed destination. If a result is unknown, check your Kindle library before trying again. Reopening Folio does not retry.
 
 Remove `KINDLE_TO` and recreate to disable email. No live message is part of automated testing.
 
@@ -88,7 +94,7 @@ For additional audiobook, discovery and rating providers, see [integrations](int
 
 ## Consistent backup
 
-Choose a protected directory. The command below makes a live SQLite snapshot and checks its integrity. Active sessions are stripped from the copy. Encrypt the database and configuration archives before moving them off-host. The database contains private metadata and the encrypted OPDS connection. Keep a separate encrypted backup of the owner key, data key and any SMTP secret in a trusted vault. Check that you can retrieve them. A database alone cannot recover the encrypted credentials.
+Choose a protected directory. The command below makes a live SQLite snapshot and checks its integrity. The snapshot excludes sessions, push subscriptions and unfinished automation jobs so a restore cannot trigger an outstanding email. Existing external transfers remain under the control of Shelfmark. Encrypt the database and configuration archives before moving them off-host. The database contains private metadata and the encrypted OPDS connection. Keep a separate encrypted backup of the owner key, data key and any SMTP secret in a trusted vault. Check that you can retrieve them. A database alone cannot recover the encrypted credentials.
 
 ```sh
 set -eu

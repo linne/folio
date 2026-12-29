@@ -53,7 +53,9 @@ async function check(engine) {
         );
       });
       if (engine === chromium)
-        await page.screenshot({ path: "test-results/verified/" + name + ".png" });
+        await page.screenshot({
+          path: "test-results/verified/" + name + ".png",
+        });
     };
     const unlock = async (p) => {
       await p.getByLabel("Owner key").fill(f.config.owner);
@@ -143,7 +145,11 @@ async function check(engine) {
     await role("PDF").click();
     await role("Close").click();
     await role("Send to Kindle").click();
+    const savedIssue = page.waitForResponse(
+      (r) => r.url().endsWith("/api/delivery-issues") && r.status() === 200,
+    );
     await role("Share file").click();
+    await savedIssue;
     await page.getByRole("link", { name: "Open Send to Kindle" }).waitFor();
     await role("Close").click();
     const shares = await page.evaluate(() => window.shares);
@@ -159,10 +165,25 @@ async function check(engine) {
     await page.evaluate(() =>
       Object.defineProperty(navigator, "share", { value: undefined }),
     );
-    await role("Send to Kindle").click();
+    await page
+      .locator(".activity-pill:visible")
+      .filter({ hasText: "Sharing failed" })
+      .waitFor();
+    const restored = await context.newPage();
+    await restored.goto(deep);
+    await restored
+      .locator(".activity-pill:visible")
+      .filter({ hasText: "Sharing failed" })
+      .waitFor({ timeout: 7000 });
+    await restored
+      .getByRole("button", { name: "Retry Send" })
+      .waitFor({ timeout: 7000 });
+    await restored.close();
+    await role("Retry Send").click();
     await page.getByRole("link", { name: "Open Send to Kindle" }).waitFor();
     assert.equal(files.length, 2);
     await role("Close").click();
+    await role("Dismiss").click();
     f.scenario("file-html");
     await role("More options").click();
     await role("Download PDF").click();

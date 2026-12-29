@@ -119,6 +119,79 @@ export function Workspace({
   const [ready, announce] = useState<Task>();
   const [issue, alert] = useState("");
   const [delivery, show] = useState<{ book: Book; format: Format }>();
+  const [handoffs, setHandoffs] = useState<Task[]>([]);
+  const [saved, setSaved] = useState(s.deliveryIssues ?? []);
+  const restored = useMemo(
+    () =>
+      saved.flatMap((issue): Task[] => {
+        const volume = catalog.books.find(
+          (b) => b.id === issue.book && b.kind === "ebook",
+        );
+        if (!volume || handoffs.some((t) => t.volume.id === issue.book))
+          return [];
+        const share =
+          issue.code === "SHARE_UNAVAILABLE" ||
+          issue.code === "FILE_PREPARATION_FAILED";
+        const uncertain =
+          issue.code === "unknown" || issue.code === "submitting";
+        const label = share
+          ? "Sharing failed. Download the original file instead."
+          : uncertain
+            ? "Email result unknown. Check Kindle before sending again."
+            : "Email failed. Check your settings.";
+        return [
+          {
+            key: "delivery-" + volume.id,
+            volume,
+            phase: "sendFailed",
+            deliveryOnly: true,
+            edition: {
+              id: issue.format,
+              format: issue.format,
+              language: "",
+              sizeBytes: 0,
+              mediaType: "ebook",
+            },
+            updated: issue.updated,
+            start: issue.updated,
+            label,
+            explanation: label,
+            technical: issue.code,
+            canRetry: !uncertain,
+            method: share ? "Native Share" : "Email",
+            autoSendToKindle: false,
+            failedEditionIds: [],
+            progress: 0,
+          },
+        ];
+      }),
+    [catalog.books, saved, handoffs],
+  );
+  const changes = useRef(Promise.resolve());
+  const record = useCallback((book: string, code?: string, format?: string) => {
+    setSaved((old) => old.filter((r) => r.book !== book));
+    changes.current = changes.current
+      .then(() => api<void>("delivery-issues", "POST", { book, code, format }))
+      .catch(() =>
+        alert(
+          "Couldn’t save the latest delivery status. Check Activity before retrying.",
+        ),
+      );
+  }, []);
+  const report = useCallback(
+    (t: Task) => {
+      setHandoffs((old) => [
+        t,
+        ...old.filter((x) => x.volume.id !== t.volume.id),
+      ]);
+      if (t.phase === "ready") {
+        announce(t);
+        record(t.volume.id);
+      } else if (t.phase === "sendFailed")
+        record(t.volume.id, t.technical, t.edition.format);
+    },
+    [record],
+  );
   const inFlight = useRef(new Set<string>()),
     prepare = useRef(new Set<string>());
   const previous = useRef<Map<string, string>>(new Map()),
@@ -269,6 +342,17 @@ export function Workspace({
         });
     }
   }
+  async function reloadOffer(j: Task) {
+    const ticket = ++searchId.current;
+    const term = j.volume.title.slice(0, 140);
+    const prior = jobs.find((o) => o.id === j.key);
+    if (!prior) return;
+    const current = await api<Results>("find", "POST", { q: term });
+    if (!mounted.current || ticket !== searchId.current) return;
+    const rows = current.rows.filter((x) => sameTitle(x, prior));
+    setRemote({ term, rows: current.rows, info: "", busy: false });
+    return results(rows, catalog.books)[0];
+  }
   async function add(v: Volume, options: StartOptions, p: Prefs) {
     if (!enabled || v.added || inFlight.current.has(v.id)) return;
     inFlight.current.add(v.id);
@@ -276,7 +360,7 @@ export function Workspace({
       rows = remote.rows;
     const prior = jobs.find((j) => j.id === options.jobKey);
     try {
-      if (options.retry) {
+      if (options.retry && !options.edition) {
         if (!prior || prior.phase !== "failed") return;
         const current = await api<Results>("find", "POST", {
           q: prior.title.slice(0, 140),
@@ -312,13 +396,15 @@ export function Workspace({
         created: now,
         updated: now,
       };
-      if (options.autoSend || (prior && prepare.current.delete(prior.id)))
+      const retryingSend = prior && prepare.current.delete(prior.id);
+      if (options.autoSend || retryingSend || prior?.prepareKindle)
         prepare.current.add(row.id);
       stage((old) => [pending, ...old]);
       try {
         const result = await api<Job>("downloads", "POST", {
           handle: row.handle,
           confirm: true,
+          prepareKindle: prepare.current.has(row.id),
         });
         stage((old) => old.map((j) => (j.id === row.id ? result : j)));
       } catch (e) {
@@ -373,6 +459,7 @@ export function Workspace({
     loading: catalog.loading || (!s.checked && s.scanning),
     offers,
     lookup,
+    reloadOffer,
     issue,
     term: remote.term,
     busy: remote.busy,
@@ -415,11 +502,34 @@ export function Workspace({
   const session: Session = {
     live,
     volumes,
-    jobs: tasks,
+    jobs: [
+      ...handoffs,
+      ...restored,
+      ...tasks.filter(
+        (t) =>
+          !t.prepareKindle ||
+          ![...handoffs, ...restored].some((d) => d.volume.id === t.volume.id),
+      ),
+    ],
     ready,
     announcement: ready?.volume.title ?? "",
     add,
-    remove: (key) => clear((old) => new Set(old).add(key)),
+    remove: (key) => {
+      if (key.startsWith("delivery-")) {
+        record(key.slice("delivery-".length));
+        setHandoffs((old) => old.filter((j) => j.key !== key));
+        return;
+      }
+      clear((old) => new Set(old).add(key));
+      void api("downloads/" + key + "/dismiss", "POST").catch(() => {
+        clear((old) => {
+          const n = new Set(old);
+          n.delete(key);
+          return n;
+        });
+        alert("Couldn’t dismiss this job.");
+      });
+    },
     dismiss: () => announce(undefined),
     simulate: () => {},
   };
@@ -427,7 +537,12 @@ export function Workspace({
     <>
       <Folio session={session} />
       {delivery && (
-        <Delivery {...delivery} status={s} close={() => show(undefined)} />
+        <Delivery
+          {...delivery}
+          report={report}
+          status={s}
+          close={() => show(undefined)}
+        />
       )}
     </>
   );

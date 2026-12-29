@@ -7,6 +7,7 @@ These are Docker Compose installation paths. Hardware, user mapping, package ver
 - Use a dedicated private directory on persistent storage. Keep it out of shared media, sync and web folders. Store the named SQLite volume on local Docker storage. Do not mount a Calibre database or put SQLite on an SMB or NFS share.
 - Check `docker compose version`. The examples assume Docker Compose v2 or later. Your account must be allowed to use Docker. On a rootful Docker host that grants extensive control, so use a trusted administrator account.
 - Have an existing private hostname with trusted HTTPS and an existing Calibre OPDS feed. Keep the published port on loopback. Do not enable public portals or port forwarding.
+- For an unreleased checkout, use [the source build](../README.md#self-host-with-docker). The following prebuilt steps require published assets for the matching version.
 - Download [the installation bundle and SHA256SUMS](https://github.com/linne/folio/releases/latest). Verify the bundle, extract it and open a terminal in that directory on the NAS. If you would rather build locally, use the [full source](https://github.com/linne/folio#self-host-with-docker).
 - Run the wizard as the local owner. Use a private editor to set up [optional services](integrations.md) after the first successful launch.
 
@@ -16,7 +17,7 @@ sh scripts/load-image.sh
 docker compose config -q
 ```
 
-Choose the prebuilt image in the wizard. If the NAS has limited outbound access, download the appropriate release image on a trusted device, verify its SHA-256 and transfer it to the NAS. On AMD64, for instance, run `docker image load --input folio-2.1.0-linux-amd64.tar.gz` in place of the loader.
+Choose the prebuilt image in the wizard. If the NAS has limited outbound access, download the appropriate release image on a trusted device, verify its SHA-256 and transfer it to the NAS. On AMD64, for instance, run `docker image load --input folio-2.2.0-linux-amd64.tar.gz` in place of the loader.
 
 **Permissions**. The container runs as UID and GID 1000. On a rootful Linux host with a different administrator UID, give only UID 1000 read access to the mounted secret files. A POSIX ACL can allow file reads and directory traversal while keeping the original owner. Account for any Docker user namespace mapping. Some NAS products also apply their own ACLs. Check the listed files with the container user before startup.
 

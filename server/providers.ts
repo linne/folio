@@ -64,6 +64,19 @@ async function recordings(abs: Service, lib: string, signal: AbortSignal) {
         added: item.addedAt,
         author: plain(meta.authorName),
         narrator: plain(meta.narratorName),
+        format: ["m4b", "mp3"].includes(
+          plain(m.audioFiles?.[0]?.metadata?.ext)
+            .replace(/^\./, "")
+            .toLowerCase(),
+        )
+          ? plain(m.audioFiles[0].metadata.ext).replace(/^\./, "").toLowerCase()
+          : undefined,
+        series: plain(meta.series?.[0]?.name || meta.seriesName) || undefined,
+        seriesIndex:
+          meta.series?.[0]?.sequence &&
+          Number.isFinite(+meta.series[0].sequence)
+            ? +meta.series[0].sequence
+            : undefined,
         duration: Math.max(0, Number(m.duration) || 0),
         summary: plain(meta.description, 4200),
         cover: !!m.coverPath,
@@ -102,6 +115,16 @@ function edition(raw: Row, source: string, media: Media): Edition | undefined {
     media,
     source,
     author: plain(raw.author) || plain(extra.author),
+    ...(media === "audiobook"
+      ? {
+          narrator: plain(raw.narrator || extra.narrator) || undefined,
+          duration:
+            Number(raw.duration_seconds) > 0 &&
+            Number.isFinite(+String(raw.duration_seconds))
+              ? Number(raw.duration_seconds)
+              : undefined,
+        }
+      : {}),
     language: plain(raw.language, 24).toLowerCase() || "unknown",
     free: extra.freeleech === true,
     handle: randomUUID(),
@@ -176,7 +199,12 @@ export class Providers {
     if (env.ABS_URL) {
       if (!validId(this.#library))
         throw Error("Set ABS_LIBRARY_ID for one audiobook library.");
-      this.#abs = new Service(env.ABS_URL, env.ABS_TOKEN_FILE || "", allow);
+      this.#abs = new Service(
+        env.ABS_URL,
+        env.ABS_TOKEN_FILE || "",
+        allow,
+        env.ABS_TOKEN,
+      );
     }
     this.#sources = [
       ...new Set(
@@ -193,11 +221,24 @@ export class Providers {
         env.SHELFMARK_URL,
         env.SHELFMARK_KEY_FILE || "",
         allow,
+        env.SHELFMARK_KEY,
       );
     }
   }
   get capabilities() {
     return { audio: !!this.#abs, find: !!this.#shelf };
+  }
+  async probe(kind: "audiobookshelf" | "shelfmark", signal: AbortSignal) {
+    if (kind === "audiobookshelf" && this.#abs) {
+      const r = await this.#abs.json(
+        "libraries/" + this.#library + "/items?limit=1&minified=1&page=0",
+        signal,
+      );
+      if (!Array.isArray(r.results)) throw Error("invalid");
+    } else if (kind === "shelfmark" && this.#shelf) {
+      const r = await this.#shelf.json("activity/snapshot", signal);
+      record(r.status);
+    } else throw Error("unconfigured");
   }
   reset() {
     this.#offers.clear();

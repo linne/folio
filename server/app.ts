@@ -1,3 +1,6 @@
+import { Books } from "./books.ts";
+import { automation } from "./automation.ts";
+import { diagnostics, unavailable } from "./health.ts";
 import { Integrations } from "./integrations.ts";
 import type { Filter } from "../client/private/types.ts";
 import Fastify, { type FastifyRequest, type FastifyReply } from "fastify";
@@ -7,7 +10,7 @@ import serve from "@fastify/static";
 import path from "node:path";
 import { timingSafeEqual } from "node:crypto";
 import { create } from "content-disposition";
-import { type Sort } from "../client/shared/model.ts";
+import { type Sort, type DeliveryIssue } from "../client/shared/model.ts";
 import { LibraryIndex } from "./index.ts";
 import { Fault, hash, token, type Config } from "./security.ts";
 import { original } from "./files.ts";
@@ -23,7 +26,23 @@ export async function buildApp(c: Config) {
   });
   const lib = new LibraryIndex(c),
     db = lib.db;
+  if (lib.value("connection", "")) {
+    if (c.apiKey && lib.connection.cred.pass === c.apiKey)
+      throw Error("Use a separate API key.");
+    if (c.calibre) lib.start();
+  } else if (c.calibre) {
+    // A missing upstream must not stop boot. Ambiguous catalogs still use
+    // the existing library chooser and never replace an existing source.
+    try {
+      const r = await lib.connect({ url: c.pin });
+      lib.set("bootstrapError", "choices" in r);
+    } catch {
+      lib.set("bootstrapError", true);
+    }
+  }
   const integrations = c.relay ? new Integrations(lib) : undefined;
+  const books = new Books(lib, integrations);
+  const probes = diagnostics(lib, integrations);
   const cookieName = c.sandbox ? "folio-test" : "__Secure-folio";
   const sessionID = (req: FastifyRequest) =>
     hash(req.cookies[cookieName] || "");
@@ -49,6 +68,7 @@ export async function buildApp(c: Config) {
   app.addHook("onClose", async () => {
     lib.controller.abort();
     await integrations?.close();
+    await books.operations.close();
     await lib.job;
     db.close();
   });
@@ -85,6 +105,14 @@ export async function buildApp(c: Config) {
   });
   await app.register(cookie);
   await app.register(rateLimit, { global: false });
+  await automation(app, books);
+  app.get("/api/health", async (_, res) => {
+    try {
+      return probes.health();
+    } catch {
+      return res.code(503).send(unavailable());
+    }
+  });
   app.get("/health", async () => ({ ok: true }));
   // Only installations that opt in to OPDS authentication show a catalog
   // address before login. No account, book or connection details are returned.
@@ -158,6 +186,11 @@ export async function buildApp(c: Config) {
         }
       });
       integrations?.routes(api, sessionID);
+      api.post<{ Params: { service: string } }>(
+        "/diagnostics/:service",
+        { config: { rateLimit: { max: 12, timeWindow: "1 minute" } } },
+        (req) => probes.test(req.params.service),
+      );
       api.get("/session", async (req) => ({
         ...session(req),
         ...lib.status(),
@@ -179,7 +212,35 @@ export async function buildApp(c: Config) {
             throw new Fault("Confirm disconnect.");
           lib.disconnect();
           integrations?.clear();
+          probes.clear();
           res.clearCookie(cookieName, protect);
+          return { ok: true };
+        },
+      );
+      // Persist a safe reason and an opaque library ID. No files, upstream
+      // messages, destination addresses or automatic retries on reload.
+      api.post<{ Body: { book: string; format?: string; code?: string } }>(
+        "/delivery-issues",
+        async (req) => {
+          const { book, format, code } = req.body ?? {};
+          if (typeof book !== "string" || !/^[\w-]{1,160}$/.test(book))
+            throw new Fault("Invalid book.");
+          const issues = lib
+            .value<DeliveryIssue[]>("deliveryIssues", [])
+            .filter((i) => i.book !== book);
+          if (code !== undefined) {
+            if (
+              typeof code !== "string" ||
+              !/^(SHARE_UNAVAILABLE|FILE_PREPARATION_FAILED|SMTP_(400|403|413|502)|failed|submitting|unknown)$/.test(
+                code,
+              ) ||
+              (format !== "epub" && format !== "pdf")
+            )
+              throw new Fault("Invalid delivery issue.");
+            lib.book(book);
+            issues.unshift({ book, format, code, updated: Date.now() });
+          }
+          lib.set("deliveryIssues", issues);
           return { ok: true };
         },
       );

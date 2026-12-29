@@ -12,6 +12,9 @@ type Recording = {
   author: string;
   summary: string;
   narrator: string;
+  format?: string;
+  series?: string;
+  seriesIndex?: number;
   duration: number;
   cover: boolean;
   score?: Partial<Snapshot> & {
@@ -76,7 +79,7 @@ export class Audio {
                 i,
                 fold(r.title),
                 fold(r.author),
-                fold(r.title + " " + r.author),
+                fold(r.title + " " + r.author + " " + (r.narrator || "")),
                 JSON.stringify(r),
                 r.added,
                 r.album,
@@ -175,6 +178,14 @@ export class Audio {
       title: r.title,
       authors: r.author ? [r.author] : [],
       media: "audiobook",
+      series: r.series,
+      seriesIndex: r.seriesIndex,
+      narrator: r.narrator,
+      availableFormats: r.format ? [r.format] : [],
+      audiobookUrl:
+        this.lib.c.audioPublic && /^[\w-]{1,128}$/.test(r.key)
+          ? this.lib.c.audioPublic + "/item/" + r.key
+          : undefined,
       rating: rating ?? null,
       formats: [],
       cover: r.cover
@@ -184,7 +195,6 @@ export class Audio {
       ...(detail
         ? {
             summary: r.summary,
-            narrator: r.narrator,
             ratingCount,
             source,
             observed,

@@ -42,12 +42,18 @@ if [ "$wizard" = yes ]; then
   valid_url "$catalog" catalog || die 'Use a plain HTTP or HTTPS catalog URL without credentials or query parameters.'
   [ "$origin" != "${catalog%/opds}" ] || die 'The catalog must point to Calibre.'
   case "$catalog" in http://*) echo 'Basic authentication requires trusted HTTPS for Calibre.' ;; esac
-  printf 'Use the prebuilt Folio 2.1.0 image? [Y/n] > '
+  if [ -f Dockerfile ]; then
+    default=n
+    printf 'Use the prebuilt Folio 2.2.0 image? [y/N] > '
+  else
+    default=y
+    printf 'Use the prebuilt Folio 2.2.0 image? [Y/n] > '
+  fi
   IFS= read -r answer || die 'Cancelled.'
-  case "$answer" in
-    y|Y|yes|'') image=folio:2.1.0 ;;
+  case "${answer:-$default}" in
+    y|Y|yes) prebuilt=yes ;;
     n|N|no) [ -f Dockerfile ] || die "Download the full source for a local build."
-      image=folio:local ;;
+      prebuilt=no ;;
     *) die 'Choose yes or no.' ;;
   esac
 fi
@@ -67,8 +73,7 @@ chmod 600 secrets/owner secrets/storage secrets/smtp secrets/shelfmark secrets/a
 if [ ! -e .env ]; then
   if [ "$wizard" = yes ]; then
     (set -C; sed -e "s|^FOLIO_ORIGIN=.*|FOLIO_ORIGIN=$origin|" \
-      -e "s|^CALIBRE_BASE_URL=.*|CALIBRE_BASE_URL=$catalog|" \
-      -e "s|^FOLIO_IMAGE=.*|FOLIO_IMAGE=$image|" .env.example > .env)
+      -e "s|^CALIBRE_BASE_URL=.*|CALIBRE_BASE_URL=$catalog|" .env.example > .env)
   else
     (set -C; cat .env.example > .env)
   fi
@@ -80,7 +85,7 @@ if [ "$(id -u)" != 1000 ]; then
 fi
 if [ "$wizard" = yes ]; then
   echo 'Point a private HTTPS proxy at 127.0.0.1:4318 on this host. See docs/operations.md.'
-  if [ "$image" = folio:local ]; then
+  if [ "$prebuilt" = no ]; then
     echo 'Start with docker compose up -d --build --wait'
   else
     echo 'Next run sh scripts/load-image.sh'

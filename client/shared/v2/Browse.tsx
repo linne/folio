@@ -12,7 +12,8 @@ import {
   BookOpen,
 } from "lucide-react";
 import {
-  scopes,
+  formats,
+  groupWorks,
   sorted,
   shelves,
   filterWorks,
@@ -138,7 +139,6 @@ export function Library({
               key={item.workId}
               audioView={scope === "audiobook"}
               dual={versions.length > 1}
-              rated={!!state.live || prefs.sort === "rating"}
               showGet={prefs.density === "list"}
             />
           ))}
@@ -183,9 +183,8 @@ export function Library({
     </>
   );
 }
-export function Discover() {
-  const { state, works, search, showActivity } = useFolio();
-  const [scope, setScope] = useState<Scope>("all");
+function Discover({ scope }: { scope: Scope }) {
+  const { state, works, search } = useFolio();
   const authors = new Set(works.flatMap((w) => w.item.authors));
   const owned = new Set(works.map((w) => w.item.workId));
   if (state.live) {
@@ -202,18 +201,8 @@ export function Discover() {
       .slice(0, 6);
     return (
       <>
-        <Heading title="Discover" />
         {live.find ? (
           <>
-            <Scopes value={scope} choose={setScope} />
-            <button className="look-for" onClick={() => search("", scope)}>
-              <Search size={19} />
-              Find a title or author
-            </button>
-            <button className="line" onClick={showActivity}>
-              <History size={19} />
-              Activity <ChevronRight className="end" />
-            </button>
             <Rail
               title="Top rated in your library"
               list={top.filter((v) => v.rating).slice(0, 10)}
@@ -265,8 +254,6 @@ export function Discover() {
     .sort((a, b) => (b.rating || 0) - (a.rating || 0));
   return (
     <>
-      <Heading title="Discover" />
-      <Scopes value={scope} choose={setScope} />
       <Rail title="Featured & Popular" list={featured} />
       <Rail title="Complete Your Collection" list={companions} />
       <Rail
@@ -344,13 +331,15 @@ function Result({
   v,
   remember,
   owned = false,
+  alternate,
 }: {
   v: Volume;
   remember: () => void;
   owned?: boolean;
+  alternate?: Volume;
 }) {
-  const { state, get, open, showActivity } = useFolio();
-  const job = state.jobs.find((j) => j.volume.id === v.id),
+  const { state, get, open, showActivity, play } = useFolio();
+  const job = state.jobs.find((j) => !j.quiet && j.volume.id === v.id),
     audio = v.kind === "audiobook";
   const view = () => {
     remember();
@@ -365,47 +354,93 @@ function Result({
           <span>{byline(v)}</span>
           <span className="meta">
             <Rating v={v} />
-            <span>
-              {audio
-                ? v.duration
-                  ? duration(v) + " · Audio"
-                  : "Audiobook"
-                : v.pages
-                  ? "Ebook · " + v.pages + " pp"
-                  : "Ebook"}
+            <span className={owned ? "solid-format" : "offer-badge"}>
+              {owned
+                ? formats(v).join(" · ").toUpperCase() || mediaLabel(v)
+                : "Available"}
             </span>
+            {audio && !!v.duration && duration(v)}
+            {!owned && mediaLabel(v)}
           </span>
           {audio && v.narrator && <span>Read by {v.narrator}</span>}
         </span>
       </button>
-      {owned ? (
-        <button className="quiet badge-btn" onClick={view}>
-          In Library
-        </button>
-      ) : job && (active(job) || failed(job)) ? (
-        <button
-          className="get"
-          aria-label={"Activity for " + v.title}
-          onClick={showActivity}
-        >
-          {failed(job) ? "Fix" : <Ring job={job} />}
-        </button>
-      ) : (
-        <button
-          className="get"
-          aria-label={"Get " + v.title + " " + mediaLabel(v).toLowerCase()}
-          onClick={() => {
-            remember();
-            get(v);
-          }}
-        >
-          Get
-        </button>
-      )}
+      <div className="hit-actions">
+        {job && (active(job) || failed(job)) ? (
+          <button
+            className="get"
+            aria-label={"Activity for " + v.title}
+            onClick={showActivity}
+          >
+            {failed(job) ? "Fix" : <Ring job={job} />}
+          </button>
+        ) : owned ? (
+          audio && v.audiobookUrl ? (
+            <a
+              className="get"
+              aria-label="Listen in Audiobookshelf"
+              href={v.audiobookUrl}
+              rel="noreferrer"
+            >
+              Listen
+            </a>
+          ) : (
+            <button
+              className="quiet badge-btn"
+              aria-label={
+                audio
+                  ? "Listen in Audiobookshelf"
+                  : formats(v).some((f) => ["epub", "pdf"].includes(f))
+                    ? "Send to Kindle"
+                    : "Open book"
+              }
+              onClick={() => {
+                remember();
+                if (
+                  (audio && state.live) ||
+                  (!audio &&
+                    !formats(v).some((f) => ["epub", "pdf"].includes(f)))
+                )
+                  view();
+                else play(v);
+              }}
+            >
+              {audio
+                ? "Listen"
+                : formats(v).some((f) => ["epub", "pdf"].includes(f))
+                  ? "Send"
+                  : "Open"}
+            </button>
+          )
+        ) : (
+          <button
+            className="get"
+            aria-label={"Get " + v.title + " " + mediaLabel(v).toLowerCase()}
+            onClick={() => {
+              remember();
+              get(v);
+            }}
+          >
+            Get
+          </button>
+        )}
+        {alternate && (
+          <button
+            className="link alt-format"
+            onClick={() => {
+              remember();
+              open(alternate);
+            }}
+          >
+            {mediaLabel(alternate)}
+          </button>
+        )}
+      </div>
     </div>
   );
 }
 export function Results({
+  visible,
   q,
   scope,
   recent,
@@ -420,16 +455,34 @@ export function Results({
   setRecent: (s: string[]) => void;
   edit: (s: string) => void;
   remember: () => void;
+  visible: boolean;
   shortcut: "" | "rated" | "new";
 }) {
   const { state, prefs, works } = useFolio();
+  const live = state.live;
+  const term = q.trim();
+  const searched = live?.term === term;
   const [available, setAvailable] = useState("");
+  // Do not send a partial query while typing, after navigation or while
+  // the single-flight provider is still finishing the preceding search.
+  const lookup = useRef(live?.lookup);
+  lookup.current = live?.lookup;
   useEffect(() => {
-    setAvailable("");
-    if (!q.trim()) return;
-    const timer = setTimeout(() => setAvailable(q), 300);
+    if (
+      !visible ||
+      !term ||
+      live?.find === false ||
+      live?.busy ||
+      searched ||
+      (live && term.length < 2)
+    )
+      return;
+    const timer = setTimeout(
+      () => (lookup.current ? lookup.current(term) : setAvailable(term)),
+      live ? 450 : 280,
+    );
     return () => clearTimeout(timer);
-  }, [q, scope]);
+  }, [visible, term, live?.busy, live?.find, searched]);
   const [quick, choose] = useState(shortcut);
   const [limit, more] = useState(64);
   useEffect(() => more(64), [q, scope]);
@@ -438,64 +491,78 @@ export function Results({
   }, [q]);
   if (!q.trim() && !quick)
     return (
-      <section className="suggest">
-        {recent.length > 0 && (
-          <>
-            <h2>Recent</h2>
-            {recent.map((x) => (
-              <div className="recent" key={x}>
-                <button onClick={() => edit(x)}>
-                  <Clock3 />
-                  {x}
-                </button>
-                <button
-                  className="icon"
-                  aria-label={"Remove " + x}
-                  onClick={() => setRecent(recent.filter((y) => y !== x))}
-                >
-                  <X />
-                </button>
-              </div>
-            ))}
-          </>
+      <>
+        <section className="suggest">
+          {recent.length > 0 && (
+            <>
+              <h2>Recent</h2>
+              {recent.map((x) => (
+                <div className="recent" key={x}>
+                  <button onClick={() => edit(x)}>
+                    <Clock3 />
+                    {x}
+                  </button>
+                  <button
+                    className="icon"
+                    aria-label={"Remove " + x}
+                    onClick={() => setRecent(recent.filter((y) => y !== x))}
+                  >
+                    <X />
+                  </button>
+                </div>
+              ))}
+            </>
+          )}
+          <h2>Shortcuts</h2>
+          <button onClick={() => choose("rated")}>
+            <Star />
+            Top rated unread
+            <ChevronRight className="end" />
+          </button>
+          <button onClick={() => choose("new")}>
+            <History />
+            Recently added
+            <ChevronRight className="end" />
+          </button>
+        </section>
+        {live?.find !== false && (
+          <div className="discover">
+            <Discover scope={scope} />
+          </div>
         )}
-        <h2>Shortcuts</h2>
-        <button onClick={() => choose("rated")}>
-          <Star />
-          Top rated unread
-          <ChevronRight className="end" />
-        </button>
-        <button onClick={() => choose("new")}>
-          <History />
-          Recently added
-          <ChevronRight className="end" />
-        </button>
-      </section>
+      </>
     );
   const local = sorted(
     filterWorks(works, scope, prefs).filter(
       (w) =>
-        matches(w.item, q) &&
+        (scope === "all"
+          ? w.versions.some((v) => matches(v, q))
+          : matches(w.item, q)) &&
         (!quick ||
           quick === "new" ||
           (w.item.rating && !prefs.read.includes(w.item.workId))),
     ),
     quick ? (quick === "rated" ? "rating" : "newest") : prefs.sort,
   );
-  const live = state.live;
-  const searched = live?.term === q.trim();
   const ready = live
-    ? !live.find || !q.trim() || (searched && !live.busy)
-    : q === available;
+    ? !live.find || term.length < 2 || (searched && !live.busy)
+    : term === available;
   const extra = sorted(
-    (ready && q.trim() ? (live ? live.offers : state.volumes) : [])
-      .filter(
+    groupWorks(
+      (ready && term
+        ? live
+          ? searched && live.find
+            ? live.offers
+            : []
+          : state.volumes
+        : []
+      ).filter(
         (v) =>
           !v.added &&
           (scope === "all" || scope === v.kind) &&
           (live || matches(v, q)),
-      )
-      .map((item) => ({ item, added: 0 })),
+      ),
+    ),
     prefs.sort,
   );
   return (
@@ -506,40 +573,26 @@ export function Results({
           <X size={16} />
         </button>
       )}
-      {live?.find && q.trim() && (
-        <div className="more-query">
-          <button
-            className="line"
-            disabled={live.busy || q.trim().length < 2}
-            onClick={() => {
-              remember();
-              live.lookup(q.trim());
-            }}
-          >
-            <Search size={18} />
-            {live.busy
-              ? "Finding books…"
-              : searched
-                ? "Search again"
-                : "Find more books"}
-            <ChevronRight className="end" />
-          </button>
-          <p role="status">
-            {searched && live.info
-              ? live.info
-              : !searched && !live.busy
-                ? "Search outside your library by title or author."
-                : ""}
-          </p>
-        </div>
-      )}
-      {local.length > 0 && (
+      {(local.length > 0 || !!term) && (
         <section>
           <h2>
             In Your Library <span>({local.length})</span>
           </h2>
-          {local.slice(0, limit).map(({ item }) => (
-            <Result key={item.id} v={item} remember={remember} owned />
+          {!local.length && (
+            <p className="search-note">No matching books on your shelf.</p>
+          )}
+          {local.slice(0, limit).map(({ item, versions }) => (
+            <Result
+              key={item.id}
+              v={item}
+              alternate={
+                scope === "all"
+                  ? versions.find((x) => x.kind !== item.kind)
+                  : undefined
+              }
+              remember={remember}
+              owned
+            />
           ))}
           {limit < local.length && (
             <button className="link" onClick={() => more(limit + 64)}>
@@ -548,17 +601,41 @@ export function Results({
           )}
         </section>
       )}
-      {!!extra.length && (
+      {!!term && live?.find !== false && (
         <section>
-          <h2>
-            Available to Add <span>({extra.length})</span>
-          </h2>
-          {extra.map(({ item }) => (
-            <Result key={item.id} v={item} remember={remember} />
+          <h2>Available to Get {ready && <span>({extra.length})</span>}</h2>
+          <div role="status" className="search-note">
+            {!ready
+              ? "Finding editions…"
+              : live && term.length < 2
+                ? "Type at least two characters."
+                : searched && live?.info
+                  ? live.info
+                  : !extra.length && local.length
+                    ? "No additional editions found."
+                    : null}
+            {searched && live?.info && (
+              <button className="link" onClick={() => live.lookup(term)}>
+                Search again
+              </button>
+            )}
+          </div>
+          {extra.slice(0, limit).map(({ item, versions }) => (
+            <Result
+              key={item.id}
+              v={item}
+              alternate={versions.find((x) => x.kind !== item.kind)}
+              remember={remember}
+            />
           ))}
+          {limit < extra.length && (
+            <button className="link" onClick={() => more(limit + 64)}>
+              Show more editions
+            </button>
+          )}
         </section>
       )}
-      {ready && !local.length && !extra.length && !live?.info && (
+      {ready && !local.length && !extra.length && !(searched && live?.info) && (
         <div role="status" className="empty">
           <Search />
           <h2>No matches</h2>

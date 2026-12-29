@@ -130,7 +130,7 @@ export function IntegrationSettings({
           <p>
             {data.shelfError
               ? "Shelfmark unavailable"
-              : "Use Discover to find books and Activity to track downloads."}
+              : "Search checks your library first, then sends the query to Shelfmark after a short pause. Track downloads in Activity."}
           </p>
           {(["language", "ebook", "audiobook"] as const).map((k) =>
             k === "audiobook" && !p.audio ? null : (

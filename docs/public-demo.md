@@ -2,7 +2,7 @@
 
 The ZIP contains the site at its root. Serve only the contents of this archive. Keep local configuration, tests and the private service off the static host.
 
-The [hosted preview](https://folio-sample-library.vercel.app/) and [screenshot tour](https://folio-sample-library.vercel.app/tour.html) use only the sample catalog. Reloading clears the queue and any simulated arrivals. Choose **Reset demo** in Settings to clear display choices and reading marks.
+The [hosted preview](https://folio-sample-library.vercel.app/) and [screenshot tour](https://folio-sample-library.vercel.app/tour.html) use only the sample catalog. Reloading clears normal simulated jobs. Unresolved failures survive a reload in the same tab. The demo rebuilds them from fictional catalog IDs. Choose **Reset demo** in Settings to clear those failures, display choices and reading marks.
 
 The demo’s **Settings → Give feedback on GitHub** link opens the public Discussions page in a separate tab. No search, library state or form values are sent with it.
 

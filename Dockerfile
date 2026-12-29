@@ -28,7 +28,10 @@ COPY --chown=1000:1000 package.json LICENSE THIRD_PARTY_NOTICES.txt ./
 COPY --chown=1000:1000 scripts/backup.mjs scripts/backup.mjs
 COPY --chown=1000:1000 server server
 COPY --chown=1000:1000 client/shared/model.ts client/shared/model.ts
+COPY --chown=1000:1000 client/shared/v2/ranker.ts client/shared/v2/domain.ts client/shared/v2/
+COPY --chown=1000:1000 client/private/collection.ts client/private/collection.ts
+COPY --chown=1000:1000 docs/openapi.yaml docs/openapi.yaml
 USER 1000:1000
 EXPOSE 3000
-HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 CMD ["curl","-fsS","-o","/dev/null","http://127.0.0.1:3000/health"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 CMD ["curl","-fsS","-o","/dev/null","http://127.0.0.1:3000/api/health"]
 CMD ["node","server/main.ts"]

@@ -43,12 +43,13 @@ export const context = createContext<{
   play: (v: Volume, method?: Method) => void;
   file: (v: Volume) => string;
   showActivity: () => void;
+  chooseEdition: (v: Volume) => void;
   works: Work[];
 } | null>(null);
 export const useFolio = () => useContext(context)!;
 export function Cover({
   v,
-  square = false,
+  square = v.kind === "audiobook",
   hero = false,
   children,
 }: {
@@ -57,23 +58,24 @@ export function Cover({
   hero?: boolean;
   children?: ReactNode;
 }) {
-  const [missing, set] = useState(false);
+  const [missing, set] = useState<string>();
   return (
     <span
       className={
         "cover" + (square ? " square" : "") + (hero ? " hero-cover" : "")
       }
     >
-      {!v.cover || missing ? (
+      {!v.cover || missing === v.cover ? (
         <span aria-hidden="true" className="no-cover">
           <span className="clamp">{v.title}</span>
+          {hero && <small>{byline(v)}</small>}
         </span>
       ) : (
         <img
           loading={hero ? "eager" : "lazy"}
           alt=""
           src={v.cover}
-          onError={() => set(true)}
+          onError={() => set(v.cover)}
           onLoad={(e) => {
             const img = e.currentTarget;
             if (!square && !hero) return;
@@ -95,6 +97,11 @@ export function Cover({
             } catch {}
           }}
         />
+      )}
+      {square && !children && (
+        <span className="glyph">
+          <Headphones size={13} />
+        </span>
       )}
       {children}
     </span>
@@ -141,14 +148,12 @@ export function BookCard({
   audioView,
   dual,
   rail,
-  rated,
   showGet = false,
 }: {
   v: Volume;
   audioView?: boolean;
   dual?: boolean;
   rail?: boolean;
-  rated?: boolean;
   showGet?: boolean;
 }) {
   const { open, state } = useFolio();
@@ -158,7 +163,7 @@ export function BookCard({
   return (
     <button type="button" className="card" onClick={() => open(v)}>
       <span className="sr">{dual ? "Ebook and audiobook" : mediaLabel(v)}</span>
-      <Cover v={v} square={!!audioView}>
+      <Cover v={v} square={audio || !!audioView}>
         {rail && v.added ? (
           <span className="owned">In Library</span>
         ) : rail && job ? (
@@ -180,7 +185,14 @@ export function BookCard({
           {v.title}
         </span>
         <span className="author">{byline(v)}</span>
-        {(rail || rated) && <Rating v={v} />}
+        {audio && (
+          <span className="audio-byline">
+            {[v.duration && duration(v), v.narrator]
+              .filter(Boolean)
+              .join(" · ")}
+          </span>
+        )}
+        <Rating v={v} />
       </span>
       {showGet && <ChevronRight />}
     </button>

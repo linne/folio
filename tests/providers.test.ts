@@ -159,7 +159,10 @@ test("The operator selects providers and keys, with HTTPS by default and no redi
   assert.throws(() => configuredRelay({ ...f.env, FOLIO_RELAY: "relay.sock" }));
   assert.throws(() => configuredRelay({ ...f.env, FOLIO_PROVIDER_HTTP: "0" }));
   assert.throws(() =>
-    configuredRelay({ ...f.env, ABS_URL: "https://owner:pass@books.example.test/" }),
+    configuredRelay({
+      ...f.env,
+      ABS_URL: "https://owner:pass@books.example.test/",
+    }),
   );
   assert.throws(() =>
     configuredRelay({ ...f.env, ABS_LIBRARY_ID: "../other" }),
@@ -168,6 +171,15 @@ test("The operator selects providers and keys, with HTTPS by default and no redi
     audio: false,
     find: true,
   });
+  const inline = new Providers({
+    ...f.env,
+    ABS_TOKEN_FILE: "",
+    ABS_TOKEN: f.key,
+    SHELFMARK_KEY_FILE: "",
+    SHELFMARK_KEY: f.key,
+  });
+  assert.deepEqual(inline.capabilities, { audio: true, find: true });
+  assert(!JSON.stringify(inline).includes(f.key));
   f.state.redirect = true;
   await assert.rejects(call(f.provider, "audio"));
   assert.equal(f.state.urls.length, 1);

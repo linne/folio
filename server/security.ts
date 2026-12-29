@@ -84,6 +84,10 @@ export type Config = {
   relay?: string | Providers;
   metadata?: string;
   apiShKey?: string;
+  apiKey?: string;
+  mcp?: boolean;
+  audioPublic?: string;
+  calibre?: { user: string; pass: string };
   store: string;
   sessionSeconds: number;
   sandbox?: boolean;
@@ -104,6 +108,8 @@ export async function config(env = process.env): Promise<Config> {
     if (!value) throw Error("Missing " + name);
     return value;
   }
+  const secret = (name: string) =>
+    env[name + "_FILE"] ? file(env[name + "_FILE"]!) || env[name] : env[name];
   const pin = base(need("CALIBRE_BASE_URL")),
     origin = new URL(need("FOLIO_ORIGIN"));
   if (origin.protocol !== "https:" || origin.origin !== env.FOLIO_ORIGIN)
@@ -162,11 +168,58 @@ export async function config(env = process.env): Promise<Config> {
     relay: configuredRelay(env),
     metadata: env.CALIBRE_METADATA_FILE,
   };
+  const password = secret("CALIBRE_PASSWORD");
+  if (env.CALIBRE_USERNAME || password) {
+    if (
+      !env.CALIBRE_USERNAME ||
+      !password ||
+      /[:\x00-\x1f]/.test(env.CALIBRE_USERNAME) ||
+      /[\x00-\x1f]/.test(password)
+    )
+      throw Error("Set both Calibre credentials.");
+    c.calibre = { user: env.CALIBRE_USERNAME, pass: password };
+  }
+  if (env.ABS_PUBLIC_URL || env.ABS_URL) {
+    const address = env.ABS_PUBLIC_URL || env.ABS_URL!;
+    const u = new URL(address);
+    if (
+      u.username ||
+      u.password ||
+      u.search ||
+      u.hash ||
+      !["https:", "http:"].includes(u.protocol) ||
+      (u.protocol === "http:" && env.FOLIO_PROVIDER_HTTP !== "1")
+    )
+      throw Error("Check the Audiobookshelf link address.");
+    c.audioPublic = u.href.replace(/\/+$/, "").replace(/\/api$/, "");
+  }
+  c.apiKey = secret("FOLIO_API_KEY") || undefined;
+  if (
+    c.apiKey &&
+    (!/^[a-zA-Z0-9._~+\/-]{32,512}={0,2}$/.test(c.apiKey) ||
+      [
+        owner,
+        key.toString("hex"),
+        password,
+        secret("SMTP_PASSWORD"),
+        secret("ABS_TOKEN"),
+        secret("SHELFMARK_KEY"),
+      ].includes(c.apiKey))
+  )
+    throw Error(
+      "Supply a separate random Folio API key with at least 32 characters.",
+    );
+  if (env.MCP_ENABLED && !["true", "false"].includes(env.MCP_ENABLED))
+    throw Error("Use true or false for MCP_ENABLED.");
+  c.mcp = env.MCP_ENABLED === "true";
+  if (c.mcp && !c.apiKey) throw Error("MCP needs a dedicated Folio API key.");
   // An explicitly configured address can label the local bridge. It is
   // never used to route a request or to select a different upstream.
   if (env.CALIBRE_OPDS_ALIAS) c.opdsAlias = base(env.CALIBRE_OPDS_ALIAS);
   if (env.FOLIO_APISH_KEY_FILE)
     c.apiShKey = apiShKeyFromFile(env.FOLIO_APISH_KEY_FILE);
+  if (c.apiKey && c.apiKey === c.apiShKey)
+    throw Error("Use a separate API key.");
   if (env.FOLIO_OPDS_LOGIN_USER_FILE) {
     const user = file(env.FOLIO_OPDS_LOGIN_USER_FILE);
     if (
@@ -177,6 +230,10 @@ export async function config(env = process.env): Promise<Config> {
     )
       throw Error(
         "Direct sign-in needs one account and a verified HTTPS upstream",
+      );
+    if (c.calibre)
+      throw Error(
+        "Choose direct OPDS sign-in or operator-managed credentials.",
       );
     c.loginUser = user;
   }
@@ -198,8 +255,15 @@ export async function config(env = process.env): Promise<Config> {
       host: need("SMTP_HOST"),
       port: Number(env.SMTP_PORT || 587),
       user: env.SMTP_USERNAME,
-      pass: env.SMTP_USERNAME ? file(need("SMTP_PASSWORD_FILE")) : undefined,
+      pass: env.SMTP_USERNAME ? secret("SMTP_PASSWORD") : undefined,
     };
+    if (
+      (c.mail.user && !c.mail.pass) ||
+      !Number.isInteger(c.mail.port) ||
+      c.mail.port < 1 ||
+      c.mail.port > 65535
+    )
+      throw Error("Check the SMTP port and password.");
   }
   return c;
 }

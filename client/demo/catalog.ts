@@ -69,6 +69,7 @@ export function prepare(samples: Book[]): Volume[] {
         ...b,
         id: b.id + (audio ? "-audio" : ""),
         workId: b.id,
+        availableFormats: audio ? ["m4b"] : b.formats.map((f) => f.format),
         kind,
         cover: "/demo-data/" + b.cover,
         media: audio ? ("audiobook" as const) : undefined,

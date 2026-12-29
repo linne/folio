@@ -25,6 +25,7 @@ After installing the dependencies and browsers, run the entire suite with `npm r
 On Linux, Playwright may also need system libraries. On a disposable CI runner, use `npx playwright install --with-deps chromium webkit`. For a quick UI review, `npm run demo` serves the static build on loopback.
 
 - `npm run fixtures` validates both OPDS profiles, feed faults and the original sample files. The simulator uses a fixed, fictional account and listens on loopback only.
+- `npm run verify` checks the OpenAPI contract, fixtures, builds, tests, browser flows and demo packaging. After changing the contract, regenerate it with `node scripts/openapi.mjs` and run `node scripts/openapi.mjs --check`. Use `npm run lint` for formatting checks. After building, `node scripts/check-runtime.mjs` tests the final application files with only production dependencies installed from the local npm cache.
 - `npm run build` checks TypeScript, builds the two clients separately and audits the static site. Keep the private API, mail and import code out of the demo.
 - `npm test` uses temporary databases and a local SMTP sink. Add regression coverage when fixing synchronization, ratings, sessions or delivery.
 - `npm run test:e2e` exercises Chromium and WebKit. It writes screenshots and performance results to the ignored `test-results/` directory. Check widths of 320, 390, 430, 768 and 1376 pixels. Check text scaling, missing covers, focus, error recovery and keyboard navigation. Browser emulation cannot verify a physical share target.

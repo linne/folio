@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import {
   AlertCircle,
   Check,
@@ -16,7 +16,7 @@ import {
   status,
   type Task,
 } from "./domain";
-import { buildHumanLabel } from "./ranker";
+import { buildHumanLabel, formatBytes } from "./ranker";
 import { Cover, Ring, Sheet, useFolio } from "./common";
 
 export function ActivityPill({ desktop = false }: { desktop?: boolean }) {
@@ -31,7 +31,7 @@ export function ActivityPill({ desktop = false }: { desktop?: boolean }) {
     busy.reduce((n, j) => n + j.progress, 0) / Math.max(1, busy.length),
   );
   const v = ready?.volume;
-  const visible = !!first || !!ready || (desktop && !!jobs.length);
+  const visible = !!first || !!ready;
   return (
     <div
       className={
@@ -58,7 +58,7 @@ export function ActivityPill({ desktop = false }: { desktop?: boolean }) {
             <div className="complete-text">
               <Cover v={v} />
               <strong>
-                {ready.autoSendToKindle && (
+                {!state.live && ready.autoSendToKindle && (
                   <small>Preview only · Nothing sent</small>
                 )}
                 {completion(ready)}
@@ -81,6 +81,7 @@ export function ActivityPill({ desktop = false }: { desktop?: boolean }) {
                 Open
               </button>
               {!ready.autoSendToKindle &&
+                !ready.deliveryOnly &&
                 (!state.live || v.kind === "ebook") && (
                   <button onClick={() => play(v)}>
                     {v.kind === "ebook" ? (
@@ -122,7 +123,7 @@ export function ActivityPill({ desktop = false }: { desktop?: boolean }) {
                   : first.phase === "failed"
                     ? "Couldn’t add " + first.volume.title
                     : first.phase === "sendFailed"
-                      ? "Kindle preview failed"
+                      ? status(first)
                       : first.phase === "downloading"
                         ? "Downloading " + first.volume.title
                         : first.phase === "queued"
@@ -146,27 +147,100 @@ export function ActivityPill({ desktop = false }: { desktop?: boolean }) {
             )}
             {!!busy.length && !!problems.length && <i className="error-dot" />}
           </button>
-        ) : (
-          desktop &&
-          !ready &&
-          !!jobs.length && (
-            <button className="line" onClick={showActivity}>
-              <Check />
-              Activity
-              <ChevronRight className="end" />
-            </button>
-          )
-        )}
+        ) : null}
       </div>
     </div>
   );
 }
-function TaskRow({ j }: { j: Task }) {
-  const { state, prefs, get, setPanel, open } = useFolio();
+export function Recovery({ j }: { j: Task }) {
+  const { state, prefs, get, chooseEdition, setPanel } = useFolio();
+  const [loading, setLoading] = useState(false);
+  const [issue, problem] = useState("");
   const v = j.volume;
-  function retry(how: "same" | "next" | "send") {
-    get(v, { retry: how, jobKey: j.key });
+  const delivery = j.phase === "sendFailed";
+  const next = fallback(j, prefs);
+  const canRetry = !delivery && (j.canRetry ?? true);
+  async function manual() {
+    setLoading(true);
+    problem("");
+    try {
+      const book = state.live ? await state.live.reloadOffer(j) : v;
+      if (book?.editions.length) chooseEdition(book);
+      else problem("No matching editions are available right now.");
+    } catch {
+      problem("Couldn’t refresh editions. Check your connection.");
+    } finally {
+      setLoading(false);
+    }
   }
+  return (
+    <div className="recovery-panel">
+      <p role="alert">
+        {j.explanation ||
+          (delivery
+            ? "The Kindle preview stopped. Your library copy is safe."
+            : "This edition didn’t finish downloading.")}
+      </p>
+      {delivery && j.canRetry !== false && (
+        <button
+          className="primary"
+          onClick={() => {
+            setPanel(null);
+            if (state.live) state.live.deliver(v, j.edition.format);
+            else get(v, { retry: "send" });
+          }}
+        >
+          Retry Send
+        </button>
+      )}
+      {canRetry && (
+        <>
+          {next && (
+            <p className="next-choice">
+              Next up · {buildHumanLabel(next)} · {formatBytes(next.sizeBytes)}
+            </p>
+          )}
+          {next || !v.editions.length ? (
+            <button
+              className="primary"
+              disabled={loading}
+              onClick={() =>
+                get(v, {
+                  retry: "next",
+                  jobKey: j.key,
+                  autoSend: j.prepareKindle,
+                })
+              }
+            >
+              Try next best edition
+            </button>
+          ) : (
+            <p>No untried editions are left.</p>
+          )}
+          <button className="link" disabled={loading} onClick={manual}>
+            {loading ? "Checking editions…" : "Choose edition manually"}
+          </button>
+          {issue && <p role="alert">{issue}</p>}
+        </>
+      )}
+      <details>
+        <summary>Technical details</summary>
+        <p>
+          {j.technical ||
+            (delivery
+              ? "DEMO_SEND_FAILED · Simulated interruption"
+              : "DEMO_TIMEOUT · " + j.edition.rawFilename)}
+        </p>
+      </details>
+      <button className="link" onClick={() => state.remove(j.key ?? v.id)}>
+        Dismiss
+      </button>
+    </div>
+  );
+}
+function TaskRow({ j }: { j: Task }) {
+  const { state, setPanel, open } = useFolio();
+  const v = j.volume;
   return (
     <div className="task">
       <div className="task-line">
@@ -204,70 +278,20 @@ function TaskRow({ j }: { j: Task }) {
               open(v);
             }}
           >
-            Open
+            Open book
           </button>
         )}
       </div>
-      {state.live && j.explanation && <p>{j.explanation}</p>}
-      {state.live && j.phase === "failed" && j.canRetry && (
-        <button className="primary" onClick={() => retry("next")}>
-          Try Another Edition
-        </button>
-      )}
-      {state.live && failed(j) && !j.quiet && (
-        <button className="link" onClick={() => state.remove(j.key!)}>
-          Dismiss alert
-        </button>
-      )}
-      {!state.live && failed(j) && (
-        <>
-          {j.phase === "failed" ? (
-            <>
-              <p>
-                Download unavailable. The selected{" "}
-                {j.edition.format.toUpperCase()} edition didn’t respond.
-              </p>
-              {fallback(j, prefs) ? (
-                <button className="primary" onClick={() => retry("next")}>
-                  Try Another Edition
-                </button>
-              ) : (
-                <p>No other editions are currently available for this book.</p>
-              )}
-            </>
-          ) : (
-            <p>
-              The book is in your library. The Kindle preview couldn’t finish.
-            </p>
-          )}
-          <div className="recovery">
-            <button
-              className="link"
-              onClick={() => retry(j.phase === "failed" ? "same" : "send")}
-            >
-              {j.phase === "failed" ? "Retry" : "Retry Send"}
-            </button>
-            <button className="link" onClick={() => state.remove(v.id)}>
-              Dismiss
-            </button>
-          </div>
-          <details>
-            <summary>Error details</summary>
-            <p>
-              {j.phase === "failed"
-                ? "Demo transfer timed out for " + j.edition.rawFilename
-                : "Simulated delivery interruption. Your library copy is safe."}
-            </p>
-          </details>
-        </>
-      )}
+      {failed(j) && !j.quiet && <Recovery j={j} />}
+      {failed(j) && j.quiet && j.explanation && <p>{j.explanation}</p>}
     </div>
   );
 }
 export function Activity() {
   const { state } = useFolio();
-  const recent = state.jobs.filter((j) => j.phase === "ready"),
-    busy = state.jobs.filter((j) => j.phase !== "ready");
+  const recent = state.jobs.filter((j) => j.phase === "ready" || j.quiet),
+    busy = state.jobs.filter((j) => active(j) && !j.quiet),
+    problems = state.jobs.filter((j) => failed(j) && !j.quiet);
   return (
     <Sheet title="Activity">
       {state.live ? (
@@ -276,6 +300,14 @@ export function Activity() {
         </button>
       ) : (
         <p>Demo only. Downloads, imports and delivery are simulated.</p>
+      )}
+      {!!problems.length && (
+        <>
+          <h3>Needs attention</h3>
+          {problems.map((j) => (
+            <TaskRow key={j.key ?? j.volume.id} j={j} />
+          ))}
+        </>
       )}
       {!!busy.length && (
         <>
@@ -293,7 +325,9 @@ export function Activity() {
           ))}
         </>
       )}
-      {!busy.length && !recent.length && <p>Books you add will appear here.</p>}
+      {!problems.length && !busy.length && !recent.length && (
+        <p>Books you add will appear here.</p>
+      )}
     </Sheet>
   );
 }

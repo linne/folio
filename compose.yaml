@@ -1,7 +1,13 @@
 name: folio
 services:
   folio:
-    image: ${FOLIO_IMAGE:-folio:local}
+    image: ${FOLIO_IMAGE:-folio:2.2.0}
+    healthcheck:
+      test: ["CMD","curl","-fsS","-o","/dev/null","http://127.0.0.1:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
     build:
       context: .
     restart: unless-stopped
@@ -15,6 +21,26 @@ services:
     environment:
       FOLIO_ORIGIN: ${FOLIO_ORIGIN:?Set FOLIO_ORIGIN}
       CALIBRE_BASE_URL: ${CALIBRE_BASE_URL:?Set CALIBRE_BASE_URL}
+      # Optional managed OPDS credentials. Leave empty for in-app setup.
+      CALIBRE_USERNAME: ${CALIBRE_USERNAME:-}
+      CALIBRE_PASSWORD: ${CALIBRE_PASSWORD:-}
+      CALIBRE_PASSWORD_FILE: ${CALIBRE_PASSWORD_FILE:-}
+      # Optional Audiobookshelf and Shelfmark. Use compose.providers.yaml for file mounts.
+      ABS_URL: ${ABS_URL:-}
+      ABS_PUBLIC_URL: ${ABS_PUBLIC_URL:-}
+      ABS_LIBRARY_ID: ${ABS_LIBRARY_ID:-}
+      ABS_TOKEN: ${ABS_TOKEN:-}
+      ABS_TOKEN_FILE: ${ABS_TOKEN_FILE:-}
+      SHELFMARK_URL: ${SHELFMARK_URL:-}
+      SHELFMARK_KEY: ${SHELFMARK_KEY:-}
+      SHELFMARK_KEY_FILE: ${SHELFMARK_KEY_FILE:-}
+      SHELFMARK_SOURCES: ${SHELFMARK_SOURCES:-prowlarr}
+      FOLIO_PROVIDER_HTTP: ${FOLIO_PROVIDER_HTTP:-0}
+      # Private automation is disabled without a dedicated key.
+      FOLIO_API_KEY: ${FOLIO_API_KEY:-}
+      FOLIO_API_KEY_FILE: ${FOLIO_API_KEY_FILE:-}
+      MCP_ENABLED: ${MCP_ENABLED:-false}
+      FOLIO_DB: ${FOLIO_DB:-/data/folio.sqlite}
       CALIBRE_OPDS_ALIAS: ${CALIBRE_OPDS_ALIAS:-}
       FOLIO_OPDS_LOGIN_USER_FILE: ${FOLIO_OPDS_LOGIN_USER_FILE:-}
       CALIBRE_IP: ${CALIBRE_IP:-}
@@ -30,7 +56,8 @@ services:
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USERNAME: ${SMTP_USERNAME:-}
-      SMTP_PASSWORD_FILE: /run/secrets/smtp
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_PASSWORD_FILE: ${SMTP_PASSWORD_FILE:-/run/secrets/smtp}
       SMTP_MAX_MESSAGE_BYTES: ${SMTP_MAX_MESSAGE_BYTES:-25000000}
       AMAZON_STORE: ${AMAZON_STORE:-com}
     ports:

@@ -21,6 +21,8 @@ export type Identifiers = {
 export type Original = { url: string; format: string; size?: number };
 export type Entry = {
   added?: number;
+  series?: string;
+  seriesIndex?: number;
   id: string;
   title: string;
   authors: string[];
@@ -215,7 +217,20 @@ export function parse(
         size: Number.isSafeInteger(size) && size > 0 ? size : undefined,
       });
     }
+    const field = (name: string) =>
+      text(entry, name) ||
+      all(entry, "meta").find((f) => f.attrs.name === "calibre:" + name)?.attrs
+        .content;
+    const series = field("series")?.trim().slice(0, 180);
+    const number = field("series_index");
     result.items.push({
+      ...(series
+        ? {
+            series,
+            seriesIndex:
+              number && Number.isFinite(+number) ? +number : undefined,
+          }
+        : {}),
       id: /^[0-9a-f-]{36}$/i.test(id) ? id.toLowerCase() : id,
       title,
       authors: all(entry, "author")
@@ -240,7 +255,7 @@ export type Connection = {
   branch: string;
   newest: boolean;
 };
-async function readPage(
+export async function readPage(
   c: Config,
   cred: Credentials,
   url: string,

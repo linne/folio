@@ -3,6 +3,10 @@ export type Format = { format: string; file: string; size?: number };
 export type Book = {
   id: string;
   title: string;
+  series?: string;
+  seriesIndex?: number;
+  availableFormats?: string[];
+  audiobookUrl?: string;
   media?: "audiobook";
   duration?: number;
   narrator?: string;
@@ -46,4 +50,11 @@ export function compare(sort: Sort) {
         : 0) ||
     by(fold(a.title), fold(b.title)) ||
     by(a.id, b.id);
+}
+
+export interface DeliveryIssue {
+  book: string;
+  format: string;
+  code: string;
+  updated: number;
 }

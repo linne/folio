@@ -9,7 +9,7 @@ import {
 import {
   BookOpen,
   LibraryBig,
-  Compass,
+  History,
   Search,
   Headphones,
   Bookmark,
@@ -31,7 +31,7 @@ import {
   type Tab,
   type StartOptions,
 } from "./domain";
-import { Heading, SearchDock, Library, Discover, Results } from "./Browse";
+import { Heading, SearchDock, Library, Results } from "./Browse";
 import { Editions, Options, Detail } from "./Detail";
 import { Activity, ActivityPill } from "./Activity";
 import { SortSheet, Settings, Help } from "./Settings";
@@ -57,16 +57,13 @@ function parse() {
   const hash = location.hash;
   const id = hash.match(/^#\/book\/([\w-]+)$/)?.[1];
   const tab: Tab =
-    hash === "#/discover" || hash === "#/find"
-      ? "discover"
-      : hash === "#/search"
-        ? "search"
-        : id && ["discover", "search"].includes(history.state?.source)
-          ? history.state.source
-          : "library";
+    ["#/discover", "#/find", "#/search"].includes(hash) ||
+    (id && history.state?.source === "search")
+      ? "search"
+      : "library";
   return { tab, id };
 }
-const tabs = { library: LibraryBig, discover: Compass, search: Search };
+const tabs = { library: LibraryBig, search: Search };
 const icons = {
   all: LibraryBig,
   ebook: BookOpen,
@@ -115,12 +112,12 @@ export function Folio({ session: state }: { session: Session }) {
   useEffect(() => {
     if (live?.audio === false && searchScope === "audiobook") narrow("all");
   }, [live?.audio, searchScope]);
+  const [picker, setPicker] = useState<Volume>();
   const [panel, setPanel] = useState<Panel>(null),
     [notice, notify] = useState(""),
     [chosen, pick] = useState<Record<string, string>>({});
   const input = useRef<HTMLInputElement>(null),
     previous = useRef<HTMLElement | null>(null),
-    previousTab = useRef(""),
     lastFocus = useRef<HTMLElement | null>(null);
   const shelf = useRef<HTMLElement>(null),
     searchPage = useRef<HTMLElement>(null);
@@ -133,7 +130,9 @@ export function Folio({ session: state }: { session: Session }) {
   useEffect(() => {
     inspect?.(id);
   }, [id, inspect]);
-  const v = volumes.find((b) => b.id === id);
+  const v =
+    volumes.find((b) => b.id === id) ??
+    state.jobs.find((j) => j.volume.id === id)?.volume;
   const tasks = state.jobs.some((j) => !j.quiet && j.phase !== "ready");
   const setPrefs = (patch: Partial<Prefs>) =>
     update((p) => ({ ...p, ...patch }));
@@ -165,7 +164,11 @@ export function Folio({ session: state }: { session: Session }) {
   }, [notice]);
   useEffect(() => {
     const change = () => {
-      setPanel(null);
+      setPanel(location.hash === "#/activity" ? "activity" : null);
+      if (["#/discover", "#/find"].includes(location.hash)) {
+        edit("");
+        narrow("all");
+      }
       route(parse());
     };
     window.addEventListener("hashchange", change);
@@ -193,7 +196,6 @@ export function Folio({ session: state }: { session: Session }) {
   }
   function to(t: Tab) {
     if (t === "search" && tab !== "search") {
-      previousTab.current = tab;
       lastFocus.current = document.activeElement as HTMLElement;
     }
     if (tab === t && !id) {
@@ -250,7 +252,7 @@ export function Folio({ session: state }: { session: Session }) {
         e.preventDefault();
         if (id) close();
         else if (tab === "search") {
-          to(previousTab.current === "discover" ? "discover" : "library");
+          to("library");
           requestAnimationFrame(() =>
             lastFocus.current?.focus({ preventScroll: true }),
           );
@@ -273,6 +275,7 @@ export function Folio({ session: state }: { session: Session }) {
   function get(b: Volume, options: StartOptions = {}) {
     setPanel(null);
     input.current?.blur();
+    state.dismiss();
     state.add(b, options, prefs);
     if (id) close();
   }
@@ -294,21 +297,11 @@ export function Folio({ session: state }: { session: Session }) {
       return;
     }
     if (b.kind === "audiobook") {
-      notify("Listening preview · No audio in this demo");
+      notify("Audiobookshelf preview · No audio in this demo");
       return;
     }
-    if (state.failNext === "send") {
-      state.simulate(undefined);
-      notify("Kindle preview failed. Your book is still in the library.");
-      return;
-    }
-    notify(
-      "Kindle preview · " +
-        file(b).toUpperCase() +
-        " via " +
-        method +
-        " · Nothing sent",
-    );
+    const edition = b.editions.find((e) => e.format === file(b));
+    state.add(b, { delivery: method, edition }, prefs);
   }
   const page = (key: Tab, content: ReactNode) => (
     <main
@@ -342,6 +335,10 @@ export function Folio({ session: state }: { session: Session }) {
         get,
         file,
         showActivity,
+        chooseEdition: (book) => {
+          setPicker(book);
+          setPanel("editions");
+        },
       }}
     >
       <div
@@ -401,18 +398,10 @@ export function Folio({ session: state }: { session: Session }) {
                   </button>
                 );
               })}
-            {live?.find !== false && (
-              <>
-                <h2>Explore</h2>
-                <button
-                  aria-current={tab === "discover" ? "page" : undefined}
-                  onClick={() => to("discover")}
-                >
-                  <Compass />
-                  Discover
-                </button>
-              </>
-            )}
+            <button onClick={showActivity}>
+              <History />
+              Activity
+            </button>
           </nav>
           <div className="side-foot">
             <ActivityPill desktop />
@@ -423,14 +412,15 @@ export function Folio({ session: state }: { session: Session }) {
           </div>
         </aside>
         <div className="stage">
-          <div className="pages" inert={!!id}>
+          <div className="pages" aria-hidden={!!id} inert={!!id}>
             {page("library", <Library scope={scope} choose={changeScope} />)}
-            {page("discover", <Discover />)}
+
             {page(
               "search",
               <>
                 <Heading title="Search" />
                 <Results
+                  visible={tab === "search" && !id}
                   q={q}
                   scope={searchScope}
                   recent={recent}
@@ -441,7 +431,7 @@ export function Folio({ session: state }: { session: Session }) {
                 />
               </>,
             )}
-            {tab === "search" && (
+            {tab === "search" && !id && (
               <SearchDock
                 input={input}
                 q={q}
@@ -478,21 +468,23 @@ export function Folio({ session: state }: { session: Session }) {
           <div className="mobile-bottom">
             <ActivityPill />
             <nav className="tabbar" aria-label="Primary navigation">
-              {(Object.keys(tabs) as Tab[])
-                .filter((t) => live?.find !== false || t !== "discover")
-                .map((t) => {
-                  const Icon = tabs[t];
-                  return (
-                    <button
-                      key={t}
-                      aria-current={tab === t ? "page" : undefined}
-                      onClick={() => to(t)}
-                    >
-                      <Icon />
-                      {t[0].toUpperCase() + t.slice(1)}
-                    </button>
-                  );
-                })}
+              {(Object.keys(tabs) as Tab[]).map((t) => {
+                const Icon = tabs[t];
+                return (
+                  <button
+                    key={t}
+                    aria-current={tab === t ? "page" : undefined}
+                    onClick={() => to(t)}
+                  >
+                    <Icon />
+                    {t[0].toUpperCase() + t.slice(1)}
+                  </button>
+                );
+              })}
+              <button onClick={showActivity}>
+                <History />
+                Activity
+              </button>
             </nav>
           </div>
         </div>
@@ -506,8 +498,8 @@ export function Folio({ session: state }: { session: Session }) {
         {panel === "activity" && <Activity />}
         {panel === "help" && <Help />}
         {panel === "sort" && <SortSheet />}
-        {panel === "editions" && v && v.editions.length > 0 && (
-          <Editions v={v} />
+        {panel === "editions" && picker && picker.editions.length > 0 && (
+          <Editions v={picker} />
         )}
         {panel === "options" && v && (
           <Options v={v} setFile={(s) => pick({ ...chosen, [v.id]: s })} />

@@ -54,7 +54,7 @@ function candidate(r: Item): Volume {
     catalogued: true,
   };
 }
-function edition(r: Edition) {
+export function edition(r: Edition) {
   const fmt = r.format.toLowerCase();
   return {
     id: r.id,
@@ -68,21 +68,38 @@ function edition(r: Edition) {
 }
 export function results(rows: Edition[], owned: Volume[]) {
   const offers: Volume[] = [];
+  if (!rows.length) return offers;
+  // Fold the library once per result set. Looking up every edition by
+  // scanning the entire library can otherwise block typing on large shelves.
+  const ownedMedia = new Set<string>();
+  const works = new Map<string, string | null>();
+  for (const b of owned) {
+    const k = name(b.title, b.authors);
+    if (!k) continue;
+    ownedMedia.add(b.kind + k);
+    works.set(k, !works.has(k) || works.get(k) === b.workId ? b.workId : null);
+  }
   const releases = new Set<string>();
+  const groups = new Map<string, Volume>();
   for (const r of rows) {
     if (r.book || releases.has(r.id)) continue;
     releases.add(r.id);
     const k = name(r.title, r.author ? [r.author] : []);
-    const match = (v: Volume) => !!k && name(v.title, v.authors) === k;
-    if (owned.some((v) => v.kind === r.media && match(v))) continue;
-    let v = offers.find((v) => v.kind === r.media && match(v));
+    if (ownedMedia.has(r.media + k)) continue;
+    const key = r.media + (k || "id:" + r.id);
+    let v = groups.get(key);
     if (!v) {
       v = candidate(r);
-      v.workId =
-        owned.find(match)?.workId ?? offers.find(match)?.workId ?? v.id;
+      if (k) {
+        v.workId = works.get(k) ?? v.id;
+        if (!works.has(k)) works.set(k, v.workId);
+      }
+      groups.set(key, v);
       offers.push(v);
     }
     v.editions.push(edition(r));
+    v.narrator ??= r.narrator;
+    v.duration ??= r.duration;
   }
   return offers;
 }
@@ -121,7 +138,8 @@ export function activities(
           j.media === v.kind &&
           name(j.title, [j.author]) === name(v.title, v.authors)),
     );
-    const v = book || offer || candidate(j);
+    const v = book ||
+      offer || { ...candidate(j), editions: j.alternatives ?? [] };
     const e = v.editions.find((a) => a.id === j.id) ?? {
       id: j.id,
       format: j.format || "",
@@ -162,16 +180,23 @@ export function activities(
           : undefined,
       quiet:
         failed &&
-        (!j.mine || replaced || dismissed.has(j.id) || j.phase === "ready"),
+        (!j.mine ||
+          replaced ||
+          dismissed.has(j.id) ||
+          j.dismissed ||
+          j.phase === "ready"),
+      technical: [j.code ?? j.phase, j.reason].filter(Boolean).join(" · "),
       canRetry: j.phase === "failed" && j.mine && !replaced && !book,
-      prepareKindle: prepare.has(j.id),
+      prepareKindle: j.prepareKindle || prepare.has(j.id),
       progress: j.progress ?? 0,
       indeterminate: j.progress == null,
       start: j.created,
       updated: j.updated,
       autoSendToKindle: false,
       method: "Native Share",
-      failedEditionIds: jobs.map((x) => x.id),
+      failedEditionIds: jobs
+        .filter((x) => x.phase === "failed" && sameTitle(j, x))
+        .map((x) => x.id),
     };
   });
 }

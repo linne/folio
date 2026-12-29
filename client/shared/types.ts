@@ -15,6 +15,8 @@ export type Item = {
   format: string;
 };
 export type Edition = Item & {
+  narrator?: string;
+  duration?: number;
   handle: string;
   source: string;
   language: string;
@@ -42,6 +44,11 @@ export type Job = Item & {
   mine: boolean;
   book?: string;
   reason?: string;
+  code?: string;
+  dismissed?: boolean;
+  prepareKindle?: boolean;
+  alternatives?: import("./v2/ranker.ts").EditionCandidate[];
+  priorBook?: string;
 };
 export type Integrations = {
   prefs: Preferences;

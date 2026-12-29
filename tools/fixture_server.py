@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1] / "fixtures"
 SCENARIOS = ("ok", "broken", "loop", "empty", "login", "forbidden",
-             "missing-cover", "file-html", "malformed")
+             "missing-cover", "file-html", "malformed", "imported")
 ATOM = "application/atom+xml;profile=opds-catalog;kind="
 FORMATS = {"epub": "application/epub+zip", "pdf": "application/pdf"}
 SAMPLE_AUTH = "Basic " + base64.b64encode(b"reader:demo-only").decode("ascii")
@@ -72,6 +72,11 @@ def make_server(port=4317, profile="web", mount="", scenario="ok",
                 name = profile if nav else "empty" if state == "empty" else (
                     "page-2" if second else "page-1")
                 xml = (ROOT / "catalog" / (name + ".xml")).read_text(encoding="utf8")
+                if state == "imported" and name == "page-1":
+                    # Simulate a finished import using a fictional dual-format file.
+                    xml = xml.replace("The Long Tide", "Tide of Glass").replace("Ines Vale", "Tessa Stone")
+                    xml = xml.replace("8000-000000000001", "8000-000000000013")
+                    xml = xml.replace("<title>Tide of Glass</title>", "<title>Tide of Glass</title><series>Shore</series><series_index>2</series_index>")
                 if second and state == "loop":
                     xml = xml.replace("</feed>", '<link rel="next" href="?offset=6"/></feed>')
                 xml = xml.replace('href="/opds', f'href="{mount}/opds')

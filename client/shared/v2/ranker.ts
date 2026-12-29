@@ -1,7 +1,7 @@
 /**
  * Folio v2 — Smart Edition Ranker
  * Deterministic scoring engine enabling 1-tap optimal edition selection
- * and automatic 1-tap fallback ("Try Another Edition") on failure.
+ * and automatic 1-tap fallback ("Try next best edition") on failure.
  */
 
 export type MediaType = "ebook" | "audiobook";
@@ -78,7 +78,7 @@ export function rankEditions(
       score += 0;
     } else if (lang === targetLang || lang.startsWith(`${targetLang}-`)) {
       score += 50;
-    } else if (!lang) {
+    } else if (!lang || lang === "unknown") {
       score += 10;
     } else {
       score -= 40;
@@ -129,6 +129,11 @@ export function rankEditions(
         score += 5;
       }
 
+      if (
+        ed.sizeBytes > 0 &&
+        (ed.sizeBytes < 1048576 || ed.sizeBytes > 2147483648)
+      )
+        score -= 18;
       if (ed.isAbridged) {
         score -= 25;
         reasons.push("Abridged");

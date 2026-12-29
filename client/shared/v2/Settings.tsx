@@ -156,6 +156,7 @@ export function Settings() {
         className="line"
         onClick={() => {
           try {
+            sessionStorage.removeItem("folio.demo.unresolved");
             localStorage.removeItem("folio.demo.v2");
             localStorage.removeItem("folio.library.sort");
           } catch {}

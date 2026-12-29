@@ -1,5 +1,10 @@
 import { DatabaseSync } from "node:sqlite";
-import { type Book, fold, type Sort } from "../client/shared/model.ts";
+import {
+  type Book,
+  type DeliveryIssue,
+  fold,
+  type Sort,
+} from "../client/shared/model.ts";
 import {
   type Config,
   base,
@@ -63,6 +68,7 @@ export class LibraryIndex {
   CREATE INDEX IF NOT EXISTS titles ON books(title,id);
   CREATE INDEX IF NOT EXISTS authors ON books(author,title,id);
   CREATE INDEX IF NOT EXISTS scores ON books(rating DESC,title,id);
+  CREATE TABLE IF NOT EXISTS operations (id TEXT PRIMARY KEY,active INTEGER,record TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS attempts(intent TEXT PRIMARY KEY,binding TEXT,state TEXT,created INTEGER);
   UPDATE attempts SET state='unknown' WHERE state='submitting';`);
     if (this.value("scanning", false)) {
@@ -94,7 +100,15 @@ export class LibraryIndex {
   get connection(): Connection {
     const encrypted = this.value("connection", "");
     if (!encrypted) throw new Fault("Connect Calibre first.", 409);
-    return unseal(this.c.key, encrypted);
+    const saved: Connection = unseal(this.c.key, encrypted);
+    if (this.c.calibre) {
+      if (saved.cred.user !== this.c.calibre.user)
+        throw Error(
+          "Disconnect the previous catalog account before changing CALIBRE_USERNAME.",
+        );
+      saved.cred.pass = this.c.calibre.pass;
+    }
+    return saved;
   }
   get count() {
     return Number(this.db.prepare("SELECT count(*) n FROM books").get()?.n);
@@ -121,6 +135,8 @@ export class LibraryIndex {
     const cfg = this.c;
     return {
       connected,
+      managed: !!cfg.calibre,
+      deliveryIssues: this.value<DeliveryIssue[]>("deliveryIssues", []),
       integrations: !!cfg.relay,
       pin: cfg.pin,
       opdsUrl: this.opdsUrl,
@@ -199,6 +215,9 @@ export class LibraryIndex {
       (!cred.user && cred.pass)
     )
       throw new Fault("Check your Calibre sign-in.");
+    if (this.c.calibre && !login) Object.assign(cred, this.c.calibre);
+    if (this.c.apiKey && this.c.apiKey === cred.pass)
+      throw new Fault("Set a separate Folio API key.", 403);
     const previous = this.value("connection", "") ? this.connection : undefined;
     if (!login && (this.job || previous))
       throw new Fault("Already connected or connecting.", 409);
@@ -271,7 +290,7 @@ export class LibraryIndex {
     this.retryAt = this.failures = 0;
     this.transaction(() =>
       this.db.exec(
-        "DELETE FROM books;DELETE FROM kv;DELETE FROM attempts;DELETE FROM sessions",
+        "DELETE FROM books;DELETE FROM kv;DELETE FROM attempts;DELETE FROM operations;DELETE FROM sessions",
       ),
     );
     this.db.exec("PRAGMA wal_checkpoint(TRUNCATE)");
@@ -382,6 +401,9 @@ export class LibraryIndex {
       title,
       authors,
       rating,
+      series: b.series,
+      seriesIndex: b.seriesIndex,
+      availableFormats: b.formats.map((f) => f.format),
       cover: b.cover ? prefix + "/cover?v=" + this.revision : undefined,
       formats: detail
         ? b.formats.map((f) => ({

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.2.0 · Unreleased
+
+- Search now groups owned titles and available editions, with filters for ebooks and recordings. With discovery enabled, **queries of two or more characters go to Shelfmark after a 450 ms pause**. Turn discovery off in Settings to search locally.
+- Activity keeps failures visible, shows the next recommended edition and provides a manual picker. Audiobooks link to the configured Audiobookshelf address.
+- Added private connection tests, declarative setup, a redacted `/api/health` endpoint and versioned Compose health checks.
+- Added five bearer-protected automation operations, [OpenAPI](docs/openapi.yaml) and an opt-in Streamable HTTP MCP server. Leave the dedicated key unset to disable automation. Back up before upgrading. Recreate the service with the new image and keep the original data volume and keys.
+
 ## [2.1.0](https://github.com/linne/folio/releases/tag/v2.1.0)
 
 - A guided first install validates your private address and Calibre URL before writing configuration. The original noninteractive setup still works.

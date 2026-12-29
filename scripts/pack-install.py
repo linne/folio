@@ -9,7 +9,7 @@ out.parent.mkdir(exist_ok=True)
 files = [
     ".env.example", "compose.yaml", "compose.providers.yaml",
     "scripts/setup.sh", "scripts/load-image.sh", "LICENSE", "SECURITY.md",
-    "docs/operations.md", "docs/nas.md", "docs/integrations.md",
+    "docs/openapi.yaml", "docs/operations.md", "docs/nas.md", "docs/integrations.md",
 ]
 with ZipFile(out, "w") as archive:
     for name in files:
@@ -20,7 +20,7 @@ with ZipFile(out, "w") as archive:
             text = text.replace("    build:\n      context: .\n", "")
             assert "build:" not in text
         if name in ("compose.yaml", ".env.example"):
-            text = text.replace("folio:local", "folio:" + version)
+            assert "folio:" + version in text
         if name == "scripts/load-image.sh":
             assert "version=" + version + "\n" in text
         info = ZipInfo(name, (2026, 1, 1, 0, 0, 0))

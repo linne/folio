@@ -1,90 +1,179 @@
+A modern, mobile-first self-hosted frontend for Calibre, Calibre-Web, Audiobookshelf, and Shelfmark—with unified book search and one-tap Send to Kindle.
+
 # Folio
 
-**Your Calibre library, in your pocket.** Browse books on your phone, check Goodreads ratings and send an EPUB to Kindle. Connect Audiobookshelf to see your recordings alongside ebooks. Add Shelfmark to find editions and track new arrivals.
+Browse your library, see Goodreads community ratings and choose an edition to add. Tap **Send to Kindle** to prepare an ebook, then confirm in the share sheet or by email. Reading and listening stay in your usual apps. One owner, one private server, [MIT license](LICENSE).
 
-Free and open source under the [MIT license](LICENSE). Runs on your own server. Calibre stays read-only.
-
-[Open the live demo](https://folio-sample-library.vercel.app/) · [Screenshot tour](https://folio-sample-library.vercel.app/tour.html) · [Self-host with Docker](#self-host-with-docker) · [See the desktop layout](docs/screenshots/shelf-1376.png) · [Download v2.1.0](https://github.com/linne/folio/releases/tag/v2.1.0) · [Give feedback](https://github.com/linne/folio/discussions)
+[Interactive demo](https://folio-sample-library.vercel.app/) · [Screenshot tour](https://folio-sample-library.vercel.app/tour.html) · [Self-host](#self-host-with-docker) · [Agent setup](#ai-agent--mcp-integration) · [Give feedback](https://github.com/linne/folio/discussions)
 
 <p>
-  <img src="docs/screenshots/private-shelf.png" alt="Fictional books in a three-column library with bottom navigation" width="31%">
-  <img src="docs/screenshots/private-book.png" alt="The Long Tide with an EPUB, community score and Kindle handoff" width="31%">
-  <img src="docs/screenshots/share.png" alt="The share sheet with a prepared EPUB file" width="31%">
+  <img src="client/demo/tour-v2/shelf-light-390.webp" width="31%" alt="Fictional books on the Folio shelf">
+  <img src="client/demo/tour-v2/search-light-390.webp" width="31%" alt="Local results above a new book available to get">
+  <img src="client/demo/tour-v2/book-light-390.webp" width="31%" alt="Drift Atlas with its recommended edition and Kindle option">
 </p>
-
-## Try the demo
-
-Open the [fictional library](https://folio-sample-library.vercel.app/) or [Discover](https://folio-sample-library.vercel.app/#/discover). Try **Drift Atlas** to compare editions and watch a book arrive. Try **A Minor Season** for the audiobook view. Settings lets you simulate a failed download and try a different edition. Discovery, imports, listening and Kindle delivery are simulated. Only the fictional EPUBs and PDFs can be downloaded.
 
 ## Self-host with Docker
 
-Folio serves one library for one owner. You need a Docker host with Compose and OpenSSL, a Calibre OPDS feed and a private HTTPS address your devices trust. Use your existing LAN or VPN. Keep your personal deployment off the public internet.
+Start in the **full v2.2.0 source checkout**. You need Docker Compose v2, OpenSSL, a private HTTPS address and an OPDS feed accessible from Docker. Keep an existing installation’s keys, project name, overrides and storage. [Back up before upgrading](docs/operations.md#consistent-backup).
 
-### Quick install with a prebuilt image
+1. Run `sh scripts/setup.sh`. It creates missing secrets and a private `.env`. Set `FOLIO_ORIGIN` and `CALIBRE_BASE_URL` there. Leave the image set to `folio:2.2.0` for a versioned local build. Give UID 1000 [read access](docs/nas.md#before-you-start) to the mounted files.
+2. Use the included [compose.yaml](compose.yaml) for a normal install, or save this compact equivalent as `docker-compose.yml` in the source root. It builds the image here. No registry download of Folio is required.
 
-**Linux AMD64 or ARM64** · [Synology and Unraid guide](docs/nas.md) · [Upgrading an existing installation](docs/operations.md#update-and-uninstall)
-
-Download the [installer ZIP](https://github.com/linne/folio/releases/download/v2.1.0/folio-2.1.0-install.zip) and [SHA256SUMS](https://github.com/linne/folio/releases/download/v2.1.0/SHA256SUMS) from the [same release](https://github.com/linne/folio/releases/tag/v2.1.0). Check the ZIP against its entry in the checksum file. Extract into a new private folder and run the following there.
-
-```sh
-sh scripts/setup.sh --wizard
-sh scripts/load-image.sh
+```yaml
+name: folio
+services:
+  folio:
+    image: folio:2.2.0
+    build: .
+    env_file: .env
+    environment:
+      FOLIO_OWNER_KEY_FILE: /run/secrets/owner
+      FOLIO_DATA_KEY_FILE: /run/secrets/storage
+      # Optional services and the dedicated agent key are configured in .env
+      # Leave MCP_ENABLED=false unless a trusted client needs it.
+    user: "1000:1000"
+    init: true
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp:size=16m,mode=1777,noexec,nosuid"]
+    ports: ["127.0.0.1:${FOLIO_PORT:-4318}:3000"]
+    volumes:
+      - library:/data
+      - ./metadata:/metadata:ro
+    secrets: [owner, storage, smtp]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+secrets:
+  owner: { file: ./secrets/owner }
+  storage: { file: ./secrets/storage }
+  smtp: { file: ./secrets/smtp }
+volumes:
+  library: {}
 ```
 
-Choose the prebuilt image when prompted. The loader selects the Docker server architecture and verifies the release checksum before loading the image. It leaves existing images in place. Docker and a trusted private HTTPS proxy are required. You also need OpenSSL, curl and either sha256sum or shasum on the host.
-
-1. Point your [private proxy](docs/operations.md#private-proxy) at `127.0.0.1:4318` on this host. The HTTPS origin must match the address you entered. Calibre must be reachable **from Docker**. For Basic authentication it needs trusted HTTPS.
-2. Give the container user (UID 1000) read access to its mounted secrets. Keep files private and save an encrypted copy separately. See [permissions](docs/nas.md#before-you-start).
-3. Validate and start the service.
+3. Use one Compose file consistently. These commands use the included file and automatically pick up `compose.override.yaml`. For the snippet, specify `docker compose -f docker-compose.yml` in each command and include any override explicitly with another `-f`.
 
 ```sh
-docker compose config -q
-docker compose up -d --no-build --pull never --wait
-docker compose ps
-```
-
-### Build from source
-
-Use the same proxy and permissions. Choose **n** when asked about a prebuilt image.
-
-```sh
-git clone --branch v2.1.0 https://github.com/linne/folio.git
-cd folio
-sh scripts/setup.sh --wizard
 docker compose config -q
 docker compose up -d --build --wait
+curl -fsS http://127.0.0.1:4318/api/health
 ```
 
-For a noninteractive setup, run `sh scripts/setup.sh` and edit `.env` using [the example](.env.example). The wizard never replaces an existing `.env`. Keep existing keys, overrides and volumes when [updating](docs/operations.md#update-and-uninstall).
+Adjust 4318 if you changed the host port. Expect HTTP 200 and the version, overall status and four service summaries. A new installation can be `degraded` until Calibre is connected. Optional services may be `unconfigured`. A core database failure returns 503. This check uses local state. Run **Settings → Test connections** for individual live checks, including an SMTP handshake without sending mail.
 
-### First sign-in
+**HTTPS and PWA.** Use a [private reverse proxy](docs/operations.md#private-proxy) with a trusted certificate. Forward the entire origin to `127.0.0.1:4318` on the Docker host. Preserve Host, Authorization and MCP headers, turn off caching and response buffering for streaming responses (SSE), and avoid logging queries or tokens. Use your existing private LAN or VPN. Keep ports closed to the internet.
 
-Open your private address. Unlock with the key from `secrets/owner`, then connect with a read-only Calibre account that can download books. The optional [direct OPDS sign-in](docs/operations.md#direct-opds-sign-in) allows one approved Calibre-Web account to use [this connection form](docs/screenshots/connect.png) without the separate owner-key step.
+**First sign-in.** Unlock with `secrets/owner`. Connect a read-only Calibre account with download permission, or let the configured account start indexing. Choose a catalog if prompted. On iPhone, open Folio in Safari, choose **Share → Add to Home Screen**, enable **Open as Web App** if offered and tap **Add**. The last complete index stays usable when Calibre is down. If Folio itself is offline, reconnect to the server and retry.
 
-**On iPhone**, open the private address in Safari. Use **Share → Add to Home Screen**, enable **Open as Web App** if available and tap **Add**. When away from home, connect your VPN first. The service worker caches only the app shell. If Calibre goes down, the last complete catalog stays searchable while Folio is reachable.
+## What Folio Does (and Doesn't Do)
 
-## Using Folio
+| Area | Folio does | Folio leaves to other tools |
+| --- | --- | --- |
+| Library | Index OPDS, group recordings with ebooks, search without accents and sort by rating, title, author or date | Editing Calibre records, conversion and reading progress |
+| Ratings | Use Goodreads-specific metadata, [an optional export](docs/operations.md#metadata), matching CSV averages and optional [API.SH lookups](docs/integrations.md#goodreads-community-scores) | Guessing scores, scraping, using personal star ratings as averages |
+| Acquisition | Rank editions, submit an explicit request to Shelfmark, track it and verify the import | Indexers, transfer clients and import rules in your existing setup |
+| Audio | Show narrator and duration and open an owned recording in Audiobookshelf | Playback, player accounts and listening position |
+| Kindle | Share an EPUB or PDF, download an original, or submit to a single approved SMTP destination | Confirming arrival on a physical device |
 
-- **Library** groups matching ebook and audiobook editions under a single cover. Switch between three columns, large covers or a list. **Top rated** puts unrated books last and carries over to search. Theme, layout, reading marks and favourites stay on this device.
-- **Discover and Activity** are available with the [optional Shelfmark connector](docs/integrations.md#shelfmark-and-audiobookshelf). Use **Find more books** to look beyond your own library. Review the recommended format, track the download and open it after import. Audio is an overview. Reading and playback stay in your existing apps.
-- **Browse and search** by title or author, with or without accents. Sort by newest, title, author or rating. A failed refresh leaves the last complete catalog in place. Folio reads OPDS metadata and loads covers on demand. It never writes to Calibre.
-- **Ratings** come first from Goodreads-specific Calibre metadata. An [optional metadata export](docs/operations.md#metadata) can fill in missing identifiers. To import a [Goodreads CSV](https://www.goodreads.com/review/import), choose **Settings → Goodreads → Import CSV** and review the matches. Folio uses community averages and matches by Goodreads ID or ISBN. Missing ratings stay blank. You can also [configure API.SH](docs/integrations.md#goodreads-community-scores) for individual lookups with confirmation.
-- **Send to Kindle** prepares an EPUB or PDF. Tap **Share file**, choose Kindle in the system sheet and confirm there. If sharing is unavailable or the file exceeds 24 MiB, download it and open [Send to Kindle](https://www.amazon.com/sendtokindle).
-- **Optional email** uses a [fixed Kindle address and approved sender](docs/operations.md#kindle-email). Each email requires confirmation. SMTP acceptance does not establish that a book arrived. Check Kindle if the result is uncertain.
+## How Folio Compares
 
-Folio supports OPDS feeds from Calibre Content Server and Calibre-Web. Feed visibility depends on the server and account. Calibre-Web Automated, physical iPhone sharing and delivery to a physical Kindle still need device or installation testing. Folio does not convert books or sync reading progress.
+| Alternative | Choose Folio when | Skip Folio when |
+| --- | --- | --- |
+| [Calibre-Web](https://github.com/janeczku/calibre-web) | You want a phone-first client for its existing OPDS feed. | You need to edit book metadata or read in the browser. |
+| [Calibre-Web Automated](https://github.com/crocodilestick/Calibre-Web-Automated) | You already have an import pipeline and want a browsing and delivery interface. | You need a service to ingest and convert files automatically. |
+| [BookLore](https://github.com/booklore-app/booklore) | You want to keep Calibre and Audiobookshelf as your catalogs. | You want multi-user library management, a built-in reader or device sync. |
+| [Kavita](https://www.kavitareader.com/) | You choose books on your phone and read on Kindle. | Your priority is reading comics or manga in a browser. |
+
+## Interactive Live Demo
+
+[Open the fictional library](https://folio-sample-library.vercel.app/) or [view the desktop layout](client/demo/tour-v2/shelf-light-1376.webp). The hosted preview may run an earlier build. For these exact scenarios, [run this checkout locally](#run-locally). Use **Settings → Reset demo** between scenarios. All transfers, imports, listening and sends are simulated. Only the 13 fictional samples download.
+
+| Scenario | Try it |
+| --- | --- |
+| A · Send an owned ebook | Search **The Long Tide**. Check EPUB and PDF under **In Your Library**, open the book and choose **Send to Kindle**. Watch the preview finish. |
+| B · Add a book | Search **Drift Atlas** under **Available to Get**. Inspect the recommended EPUB and **Change edition**, then use **Add to Library**. Open the book from the completion notice. |
+| C · Add and send | Choose **Get & Send to Kindle** on **Drift Atlas**. Open Activity from the pill during download. Watch import and delivery follow. |
+| D · Recover | Enable **Fail next download** in Settings, get **Drift Atlas** and reopen its detail. Inspect **Technical details** and **Choose edition manually**. Close the picker and tap **Try next best edition**. |
+| E · Listen | Filter Search to **Audiobooks**. Open **A Minor Season**, check the narrator and duration and choose **Add to Audiobookshelf**. Try the listening preview from the library. |
+
+## Configuration Reference
+
+Use [.env.example](.env.example) and [the provider guide](docs/integrations.md). Set only the services you use. Nonempty files override inline values. Missing files at configured paths are errors. Mount paths refer to the container. Use a private override for additional secret files and recreate the service after changes. Preserve the encrypted connection and existing user preferences when upgrading.
+
+| Variable | Meaning and default |
+| --- | --- |
+| `FOLIO_IMAGE` | Compose image tag, locally built as `folio:2.2.0`. The compact snippet pins this directly. |
+| `FOLIO_ORIGIN` | Required bare HTTPS origin with no trailing slash. |
+| `FOLIO_PORT` | Host loopback port, 4318. Container port is 3000. |
+| `FOLIO_DB` | SQLite file, `/data/folio.sqlite` on the persistent library volume. |
+| `FOLIO_SESSION_DAYS` | Owner session lifetime, 30 days, range 1–90. |
+| `FOLIO_OWNER_KEY_FILE`, `FOLIO_DATA_KEY_FILE` | Mounted `/run/secrets/owner` and `/run/secrets/storage`. Keep separate encrypted recovery copies. |
+| `FOLIO_CONTAINER` | Docker sets 1 to listen inside its network. Outside Docker the server binds to loopback. |
+| `CALIBRE_BASE_URL` | Required server or OPDS URL. Use trusted HTTPS for Basic authentication. |
+| `CALIBRE_USERNAME`, `CALIBRE_PASSWORD`, `CALIBRE_PASSWORD_FILE` | Optional managed account. Provide both credentials for automatic connection. Otherwise use in-app setup. The managed password overrides the same saved account at runtime. |
+| `CALIBRE_IP`, `CALIBRE_SOCKET` | Optional pinned IPv4 or mounted proxy socket. Otherwise resolve IPv4 at startup. |
+| `CALIBRE_OPDS_ALIAS` | Optional display alias for a pinned upstream. |
+| `FOLIO_OPDS_LOGIN_USER_FILE` | Optional [single-account OPDS login](docs/operations.md#direct-opds-sign-in). Mutually exclusive with managed credentials. |
+| `CALIBRE_METADATA_FILE` | Optional UUID-matched JSON export under `/metadata`. |
+| `ABS_URL`, `ABS_LIBRARY_ID` | Audiobookshelf server and one permitted library ID. Blank URL disables the provider. |
+| `ABS_PUBLIC_URL` | Optional browser-reachable private Audiobookshelf base. Defaults to `ABS_URL`. No token is appended. |
+| `ABS_TOKEN`, `ABS_TOKEN_FILE` | Dedicated read-only library token. |
+| `SHELFMARK_URL`, `SHELFMARK_SOURCES` | Server URL and one to three configured source IDs. Default source `prowlarr`. Blank URL disables discovery. |
+| `SHELFMARK_KEY`, `SHELFMARK_KEY_FILE` | Full Shelfmark API key. Keep this administrator secret server-side. |
+| `FOLIO_PROVIDER_HTTP` | 0 requires HTTPS. 1 permits cleartext for isolated development only. |
+| `FOLIO_RELAY` | Optional mounted Unix socket in place of built-in providers. |
+| `FOLIO_APISH_KEY_FILE` | Optional restricted ratings lookup key. Check provider credit limits first. |
+| `KINDLE_TO`, `SMTP_FROM` | One fixed Kindle destination and approved sender. Blank destination disables email. |
+| `SMTP_HOST`, `SMTP_PORT` | SMTP server, default port 587 with STARTTLS. Use 465 for implicit TLS. |
+| `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_PASSWORD_FILE` | Optional authentication. Use the mounted `/run/secrets/smtp` file. |
+| `SMTP_MAX_MESSAGE_BYTES` | Message limit including encoding, 25,000,000 bytes by default, capped at 50,000,000. |
+| `AMAZON_STORE` | Amazon storefront suffix for [manual delivery](https://www.amazon.com/sendtokindle), default `com`. |
+| `FOLIO_API_KEY`, `FOLIO_API_KEY_FILE` | Optional dedicated private automation credential. No key means no authorized REST calls. |
+| `MCP_ENABLED` | `false`. Set `true` with a dedicated key to enable Streamable HTTP. |
+
+## AI Agent / MCP Integration
+
+Optional. A bearer key grants library access and can submit real acquisitions and Kindle email. Use only with trusted clients on the private network. Leave it blank for ordinary phone use.
+
+1. Generate a unique high-entropy key, for example with `(umask 077 && set -C && openssl rand -hex 32 > secrets/agent)`. Grant UID 1000 read access. Merge a read-only mount `./secrets/agent:/run/secrets/agent:ro` under `services.folio.volumes` in `compose.override.yaml`. Set `FOLIO_API_KEY_FILE=/run/secrets/agent`. Never reuse a login, upstream token or storage key.
+2. For MCP, set `MCP_ENABLED=true`. Run `docker compose config -q` and `docker compose up -d --force-recreate --wait`. Use the exact HTTPS origin in your client, for example `https://folio.example.test/mcp`, transport **Streamable HTTP**. Have the client’s secret store supply `Authorization: Bearer <FOLIO_API_KEY>`. Keep tokens out of prompts, URLs and checked-in configuration.
+3. Connect and list tools. Start with a library-only search. Have the agent show the selected book, format and action and ask for approval before each write. Treat any text returned by a provider as untrusted content. A write call itself authorizes the action, with **no further phone confirmation**.
+
+| Tool | REST equivalent |
+| --- | --- |
+| `search_books` | `GET /api/v1/books?q=Drift&scope=library&media_type=ebook&limit=10` |
+| `get_book_details` | `GET /api/v1/books/{id}` |
+| `acquire_book` | `POST /api/v1/acquisitions` with `{"book_id":"<offer_id>"}` |
+| `send_book_to_kindle` | `POST /api/v1/books/{id}/send-to-kindle` with `{"format":"epub"}` |
+| `get_job_status` | `GET /api/v1/jobs/{job_id}` |
+
+REST uses the same bearer header. Read [OpenAPI 3.1](docs/openapi.yaml) or fetch `GET /api/v1/openapi.json` with authentication. Search scopes are `library`, `discover` or `all`. The last two can contact Shelfmark. Check `partial` when a source fails. Use opaque IDs from the latest response. Offers expire in under ten minutes or at restart.
+
+An accepted write returns HTTP 202. Poll the job until `completed` or `failed`. Acquisitions use the recommendation unless an edition is specified. Duplicate requests for an owned medium return 409 with `existing_book_id` unless explicitly overridden with `allow_duplicate`. Audiobook sends return 422. Only `kindle_device_id` of `default` is supported. Combined requests use `send_to_kindle: true` and email after a verified import.
+
+For a **confirmed download failure**, inspect `error.next_recommended_edition_id` and submit that `edition_id` with the failed ID in `exclude_edition_ids` after approval. Search again if the offer expired. Never automatically replay an uncertain request. SMTP acceptance records submission to the mail server. Check Kindle separately.
+
+## Privacy & Security
+
+- Folio includes zero analytics or telemetry. Browser assets are local. The private service worker caches the application shell only. The server stores private library metadata in SQLite and encrypts the OPDS connection. Encrypt backups and protect the host.
+- Calibre stays read-only. Shelfmark and its configured importer handle additions. When discovery is enabled, **Search sends queries of two or more characters to Shelfmark after a short pause**. Disable discovery in Settings for local-only searching. Optional rating lookups, notifications and email also contact their configured services.
+- Keep Folio behind private HTTPS. Use mounted secret files and avoid printing interpolated Compose configuration. Back up the database, keys and private overrides separately. See [operations and recovery](docs/operations.md) and [security reporting](SECURITY.md).
 
 ## Feedback
 
-Where did you hesitate on the way from **Find more books** to **Send to Kindle**? [Share your experience](https://github.com/linne/folio/discussions), [suggest a feature](https://github.com/linne/folio/issues/new?template=feature_request.yml) or [report a bug](https://github.com/linne/folio/issues/new?template=bug_report.yml). Use fictional examples. Keep personal libraries, keys and server details out of public posts.
+Where did you hesitate on the way from **Search** to **Send to Kindle**? [Share your experience](https://github.com/linne/folio/discussions), [suggest a feature](https://github.com/linne/folio/issues/new?template=feature_request.yml) or [report a bug](https://github.com/linne/folio/issues/new?template=bug_report.yml). Use fictional examples. Keep personal libraries, keys and server details out of public posts.
 
 ## Run locally
 
 Use Node.js 24.14 or later in the 24.x series, npm and Python 3.10 or later. No Calibre server or account is required.
 
 ```sh
-git clone https://github.com/linne/folio.git
-cd folio
 npm ci --ignore-scripts
 npm run demo
 ```

@@ -16,6 +16,9 @@ try {
   copy.exec("PRAGMA journal_mode=DELETE;DELETE FROM sessions;");
   if (copy.prepare("SELECT 1 FROM sqlite_master WHERE name='devices'").get())
     copy.exec("DELETE FROM devices");
+  // Restoring a snapshot must never authorize a later SMTP send.
+  if (copy.prepare("SELECT 1 FROM sqlite_master WHERE name='operations'").get())
+    copy.exec("DELETE FROM operations WHERE active=1");
   if (copy.prepare("PRAGMA integrity_check").get().integrity_check !== "ok")
     throw Error("Backup verification failed.");
   copy.close();

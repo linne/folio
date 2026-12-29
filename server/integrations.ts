@@ -17,6 +17,7 @@ import type {
 import { Fault, hash, seal, unseal } from "./security.ts";
 import type { LibraryIndex } from "./index.ts";
 import { Audio } from "./audio.ts";
+import { edition as toCandidate } from "../client/private/collection.ts";
 import { call } from "./bridge.ts";
 
 type Update = Item & {
@@ -50,7 +51,7 @@ function clean(s: string) {
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 }
-function identity(r: Item) {
+export function identity(r: Item) {
   return r.author && clean(r.author)
     ? JSON.stringify([r.media, clean(r.title), clean(r.author)])
     : r.id;
@@ -93,6 +94,8 @@ export class Integrations {
   audio: Audio;
   #timer?: NodeJS.Timeout;
   #checking?: Promise<void>;
+  changed?: () => void;
+  #submissions = new Set<Promise<Job>>();
   #closed = false;
   #lastRefresh = 0;
   #lastPoll = 0;
@@ -101,7 +104,7 @@ export class Integrations {
   #index = new Map<string, string | null>();
   #offers = new Map<
     string,
-    { session: string; expires: number; edition: Edition }
+    { session: string; expires: number; edition: Edition; consumed?: boolean }
   >();
   #keys: { publicKey: string; privateKey: string };
   constructor(lib: LibraryIndex) {
@@ -197,7 +200,11 @@ export class Integrations {
   async close() {
     this.#closed = true;
     clearInterval(this.#timer);
-    await Promise.allSettled([this.audio.pending, this.#checking]);
+    await Promise.allSettled([
+      this.audio.pending,
+      this.#checking,
+      ...this.#submissions,
+    ]);
   }
   async notify(phase: Phase) {
     if (this.#closed || !this.prefs.find) return;
@@ -355,8 +362,9 @@ export class Integrations {
           base = phase(r, now);
         if (!previous && base === "attention" && now - r.at * 1000 > 30 * day)
           continue;
-        const book =
+        const match =
           media === "ebook" || this.prefs.audio ? this.match(r, r) : undefined;
+        const book = match && match !== previous?.priorBook ? match : undefined;
         const next: Phase =
           book && base !== "failed"
             ? "ready"
@@ -370,6 +378,11 @@ export class Integrations {
           media,
           format: r.format,
           mine: previous?.mine || false,
+          dismissed: previous?.dismissed,
+          alternatives: previous?.alternatives,
+          priorBook: previous?.priorBook,
+          prepareKindle: previous?.prepareKindle,
+          code: next === "failed" ? r.state : undefined,
           created: previous?.created || Math.round(r.at * 1000),
           updated: previous?.phase === next ? previous.updated : now,
           phase: next,
@@ -401,6 +414,7 @@ export class Integrations {
       }
       for (const j of local.values()) {
         if (
+          !(j.mine && !j.dismissed && j.phase === "failed") &&
           now - j.created > 30 * day &&
           ["failed", "ready", "attention", "unverified", "unknown"].includes(
             j.phase,
@@ -419,10 +433,18 @@ export class Integrations {
           j.media === "audiobook" && !this.prefs.audio
             ? undefined
             : this.match(j);
-        if (book || (now - j.updated > 180000 && j.phase !== "unknown")) {
-          const next = book ? "ready" : "unknown";
+        if (
+          (book && book !== j.priorBook) ||
+          (now - j.updated > 180000 && j.phase !== "unknown")
+        ) {
+          const next = book && book !== j.priorBook ? "ready" : "unknown";
           if (j.mine) events.push(next);
-          this.save({ ...j, book, phase: next, updated: now });
+          this.save({
+            ...j,
+            book: next === "ready" ? book : undefined,
+            phase: next,
+            updated: now,
+          });
         }
       }
     });
@@ -431,6 +453,7 @@ export class Integrations {
       if (audio && this.prefs.audio) this.audio.sync(true);
       if (ebook && now - this.lib.checked > 80000) this.lib.start();
     }
+    this.changed?.();
     for (const event of new Set(events)) void this.notify(event);
   }
   requireFind() {
@@ -469,7 +492,7 @@ export class Integrations {
       .filter((r) => this.prefs.audio || r.media === "ebook")
       .map((r) => {
         const edition = { ...r, book: this.match(r) };
-        this.#offers.set(edition.handle, {
+        this.#offers.set(session + ":" + edition.handle, {
           session,
           expires: Date.now() + 590000,
           edition,
@@ -480,12 +503,37 @@ export class Integrations {
       this.#offers.delete(this.#offers.keys().next().value!);
     return { rows, partial: data.partial };
   }
-  async submit(handle: string, session: string, confirm: boolean) {
+  offers(session: string) {
+    const rows = new Map<string, Edition>();
+    for (const x of this.#offers.values())
+      if (
+        x.expires > Date.now() &&
+        x.session === session &&
+        (this.prefs.audio || x.edition.media === "ebook")
+      )
+        rows.set(x.edition.id, x.edition);
+    return [...rows.values()];
+  }
+  async submit(
+    handle: string,
+    session: string,
+    confirm: boolean,
+    prepareKindle = false,
+  ) {
+    return this.begin(handle, session, confirm, { prepareKindle }).settled;
+  }
+  begin(
+    handle: string,
+    session: string,
+    confirm: boolean,
+    options: { prepareKindle?: boolean; allowDuplicate?: boolean } = {},
+  ) {
     this.requireFind();
-    const offer = this.#offers.get(handle);
+    const offer = this.#offers.get(session + ":" + handle);
     if (
       confirm !== true ||
       !offer ||
+      offer.consumed ||
       offer.session !== session ||
       offer.expires < Date.now()
     )
@@ -493,23 +541,31 @@ export class Integrations {
         "Confirm a current edition. Search again if it expired.",
         409,
       );
-    const r = offer.edition,
-      signal = this.lib.controller.signal;
+    const r = offer.edition;
+    const existing = this.match(r);
     if (r.media === "audiobook" && !this.prefs.audio)
       throw new Fault("Enable audiobooks first.", 409);
     if (
-      this.match(r) ||
+      (existing && !options.allowDuplicate) ||
       this.jobs().some(
         (j) =>
           j.id === r.id ||
-          (identity(j) === identity(r) && j.phase !== "failed"),
+          (identity(j) === identity(r) &&
+            j.phase !== "failed" &&
+            !(options.allowDuplicate && j.phase === "ready")),
       )
     )
       throw new Fault(
         "Already in your library or downloads. Check its status.",
         409,
       );
-    this.#offers.delete(handle);
+    const alternatives = this.offers(session)
+      .filter((other) => identity(other) === identity(r))
+      .map(toCandidate)
+      .slice(0, 100);
+    // Retain the group anchor for detail and alternate-edition requests until
+    // expiry. Consuming a handle still makes it unusable for another POST.
+    offer.consumed = true;
     const job: Job = {
       id: r.id,
       title: r.title,
@@ -519,13 +575,27 @@ export class Integrations {
       created: Date.now(),
       updated: Date.now(),
       mine: true,
+      alternatives,
+      priorBook: existing,
+      prepareKindle: r.media === "ebook" && options.prepareKindle === true,
       phase: "checking",
     };
     this.save(job);
+    const settled = this.#submit(job, handle);
+    this.#submissions.add(settled);
+    const done = () => {
+      this.#submissions.delete(settled);
+      if (!this.#closed) this.changed?.();
+    };
+    void settled.then(done, done);
+    return { job, settled };
+  }
+  async #submit(job: Job, handle: string) {
+    const signal = this.lib.controller.signal;
     const result = await call<{ queued?: boolean; error?: string }>(
       this.lib.c.relay!,
       "submit",
-      { id: r.id, handle },
+      { id: job.id, handle },
       signal,
     ).catch(() => ({ queued: false, error: undefined }));
     signal.throwIfAborted();
@@ -533,7 +603,12 @@ export class Integrations {
     if (current && current.phase !== "checking") return current;
     job.updated = Date.now();
     job.phase = result.queued ? "queued" : result.error ? "failed" : "unknown";
-    if (result.error) job.reason = failures[result.error] || failures.checks;
+    if (result.error) {
+      job.code = Object.hasOwn(failures, result.error)
+        ? result.error
+        : "checks";
+      job.reason = failures[job.code];
+    }
     this.save(job);
     if (job.phase !== "queued") void this.notify(job.phase);
     this.#lastPoll = 0;
@@ -577,10 +652,32 @@ export class Integrations {
       { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
       (req) => this.search(req.body?.q, sid(req)),
     );
-    api.post<{ Body: { handle: string; confirm: boolean } }>(
+    api.post<{ Params: { id: string } }>(
+      "/downloads/:id/dismiss",
+      async (req) => {
+        const job = this.jobs().find((j) => j.id === req.params.id);
+        if (
+          !job ||
+          !job.mine ||
+          !["failed", "unknown", "attention", "unverified"].includes(job.phase)
+        )
+          throw new Fault("No failure to dismiss.", 409);
+        this.save({ ...job, dismissed: true });
+        return { ok: true };
+      },
+    );
+    api.post<{
+      Body: { handle: string; confirm: boolean; prepareKindle?: boolean };
+    }>(
       "/downloads",
       { config: { rateLimit: { max: 6, timeWindow: "1 minute" } } },
-      (req) => this.submit(req.body?.handle, sid(req), req.body?.confirm),
+      (req) =>
+        this.submit(
+          req.body?.handle,
+          sid(req),
+          req.body?.confirm,
+          req.body?.prepareKindle,
+        ),
     );
     api.post<{ Body: PushSubscription }>("/notifications", async (req) => {
       this.requireFind();

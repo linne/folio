@@ -13,7 +13,9 @@ for (const engine of [chromium, webkit]) {
       [768, 1024],
       [1376, 844],
     ]) {
-      const { f, app, sim, close } = await integrated();
+      const { f, app, sim, close, manager } = await integrated({
+        audioPublic: "https://audio.example.test",
+      });
       const context = await browser.newContext({
         viewport: { width, height },
         reducedMotion: "reduce",
@@ -94,6 +96,12 @@ for (const engine of [chromium, webkit]) {
           .click();
         await page.getByText("Read by Noa Clarke").waitFor();
         assert.equal(await role("Send to Kindle").count(), 0);
+        assert.equal(
+          await page
+            .getByRole("link", { name: "Listen in Audiobookshelf" })
+            .getAttribute("href"),
+          "https://audio.example.test/item/audio-01",
+        );
         await role("Ebook").waitFor();
         await shot("recording");
         await role("Back").click();
@@ -102,21 +110,22 @@ for (const engine of [chromium, webkit]) {
         await page.waitForFunction(
           () => document.querySelectorAll(".grid .card").length === 12,
         );
-        await nav("Discover");
+        await nav("Search");
         await shot("discover-real");
-        await role("Find a title or author").click();
+        await page.getByText("Top rated in your library").waitFor();
         const field = page.getByRole("searchbox");
         await field.fill("Tide");
         await page.locator(".result.local").first().waitFor();
         assert(!sim.requests.includes("/search"));
-        await role("Find more books").click();
+        await page.getByText(/Available to Get/).waitFor();
         const more = page.locator(".result:not(.local) .hit");
-        await more.nth(1).waitFor();
-        assert.equal(await more.count(), 2);
+        await more.first().waitFor();
+        assert.equal(await more.count(), 1);
+        await role("Audiobook").waitFor();
         await shot("results");
         await more.first().click();
-        await role("Get Book").waitFor();
-        await role("Change edition (2)").click();
+        await role("Add to Library").waitFor();
+        await role("Change edition (2 available)").click();
         await shot("edition");
         assert.equal(sim.submits, 0);
         await page.getByRole("radio").nth(1).check();
@@ -137,6 +146,20 @@ for (const engine of [chromium, webkit]) {
         await role("Settings").click();
         await page.getByText("Library & downloads").waitFor();
         await shot("settings");
+        if (width === 390) {
+          await page.getByText("Test connections", { exact: true }).click();
+          for (const service of [
+            "Calibre / Calibre-Web",
+            "Audiobookshelf",
+            "Shelfmark",
+            "Kindle email",
+          ]) {
+            await role("Test connection to " + service).click();
+          }
+          await page.locator('.checks [data-state="ok"]').nth(2).waitFor();
+          await page.locator('.checks [data-state="unconfigured"]').waitFor();
+          await page.getByText("Test connections", { exact: true }).click();
+        }
         await page.getByLabel("Preferred language").selectOption("de");
         await page.waitForFunction(
           () => document.querySelector(".prefRow select").value === "de",
@@ -146,6 +169,31 @@ for (const engine of [chromium, webkit]) {
         assert.equal(await field.inputValue(), "Tide");
         await role("Clear search").click();
         assert.equal(sim.submits, 1);
+        if (width === 390) {
+          sim.activity[0].state = "failed";
+          manager.merge(sim.activity);
+          await page.reload();
+          await page.locator(".activity-pill:visible").click();
+          await role("Try next best edition").waitFor();
+          await page
+            .locator(".recovery-panel")
+            .getByText(/Next up.*EPUB/)
+            .waitFor();
+          await role("Choose edition manually").click();
+          await page.getByText("Failed", { exact: true }).waitFor();
+          assert(await page.getByRole("radio").last().isDisabled());
+          await role("Close").click();
+          await page.locator(".activity-pill:visible").click();
+          const retry = page.waitForResponse(
+            (r) =>
+              r.url().endsWith("/api/downloads") &&
+              r.request().method() === "POST",
+          );
+          await role("Try next best edition").click();
+          assert((await retry).ok());
+          assert.equal(sim.submits, 2);
+          assert.equal(sim.activity[0].format, "epub");
+        }
         console.log(
           engine.name(),
           width,

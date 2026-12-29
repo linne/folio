@@ -69,6 +69,22 @@ async function flow(engine) {
       await close();
     }
     await fresh();
+    await find("The Long Tide");
+    await page.getByRole("heading", { name: /In Your Library/ }).waitFor();
+    const owned = page.locator(".result.local");
+    assert.match(
+      await owned.locator(".solid-format").innerText(),
+      /EPUB.*PDF/i,
+    );
+    await owned.locator(".hit").click();
+    await page
+      .locator(".detail")
+      .getByRole("button", { name: "Send to Kindle", exact: true })
+      .click();
+    await pill.filter({ hasText: "Sending to Kindle" }).waitFor();
+    await ready("The Long Tide sent to Kindle");
+    await btn("Dismiss notification").click();
+    await fresh();
     await sort();
     await btn("Top rated").click();
     await page.reload();
@@ -78,21 +94,30 @@ async function flow(engine) {
       /Far Bearings/,
     );
     await find("Drift Atlas");
-    assert.equal(await page.getByText(/In Your Library/).count(), 0);
-    assert.equal(await page.getByText(/Available to Add/).count(), 1);
+    await page.getByRole("heading", { name: "In Your Library (0)" }).waitFor();
+    assert.equal(await page.locator(".result.local").count(), 0);
+    assert.equal(await page.getByText(/Available to Get/).count(), 1);
     await page.locator(".hit").first().click();
-    await btn("Change edition (3)").click();
+    await page
+      .getByText(/Recommended/)
+      .first()
+      .waitFor();
+    await btn("Change edition (3 available)").click();
+    assert.match(
+      await page.locator(".editions label").first().innerText(),
+      /EPUB/,
+    );
     assert.equal(await page.getByRole("radio").count(), 3);
     assert(await page.getByRole("radio").first().isChecked());
     await page.locator("summary").click();
     await page.getByText(/\.epub · Fictional/).waitFor();
     await close();
     assert(
-      await btn("Change edition (3)").evaluate(
+      await btn("Change edition (3 available)").evaluate(
         (b) => b === document.activeElement,
       ),
     );
-    await btn("Get Book").click();
+    await btn("Add to Library").click();
     await pill.waitFor();
     await library();
     await pill.getByText("Downloading Drift Atlas").waitFor();
@@ -117,13 +142,16 @@ async function flow(engine) {
     await back();
     await card("The Long Tide").click();
     await btn("Send to Kindle").click();
-    await page.getByText(/Kindle preview · EPUB/).waitFor();
+    await pill.filter({ hasText: "Sending to Kindle" }).waitFor();
+    await ready("The Long Tide sent to Kindle");
+    await btn("Dismiss notification").click();
     await sample(samples[0]);
     await btn("Send to Kindle").click();
-    await page.getByText(/Kindle preview · PDF/).waitFor();
+    await ready("The Long Tide sent to Kindle");
+    await btn("Dismiss notification").click();
     await btn("Audiobook").click();
-    await btn("Listen").click();
-    await page.getByText(/Listening preview ·/).waitFor();
+    await btn("Listen in Audiobookshelf").click();
+    await page.getByText(/Audiobookshelf preview ·/).waitFor();
     await back();
     console.log(
       engine.name(),
@@ -145,12 +173,26 @@ async function flow(engine) {
     await find("Drift Atlas");
     await btn("Get Drift Atlas ebook").click();
     await pill.getByText("Tap to fix").waitFor();
-    await btn("Discover").click();
+    await page.locator(".hit").first().click();
+    await page
+      .locator(".detail .recovery-panel")
+      .getByText(/Next up.*Illustrated EPUB/)
+      .waitFor();
+    await page.locator(".detail .recovery-panel summary").click();
+    await page.getByText(/DEMO_TIMEOUT/).waitFor();
+    await back();
+    await btn("Clear search").click();
+    await page.reload();
     await pill.getByText("Tap to fix").waitFor();
     await pill.click();
-    await btn("Try Another Edition").waitFor();
+    await btn("Try next best edition").waitFor();
+    await btn("Choose edition manually").click();
+    await page.getByText("Failed", { exact: true }).waitFor();
+    assert(await page.getByRole("radio").last().isDisabled());
+    await close();
+    await pill.click();
     await shot("recover", true);
-    await btn("Try Another Edition").click();
+    await btn("Try next best edition").click();
     await pill.click();
     await page
       .locator(".task")
@@ -169,13 +211,15 @@ async function flow(engine) {
     await page.getByText("9h 18m", { exact: true }).first().waitFor();
     const rect = await page.locator(".hero-cover").boundingBox();
     assert(Math.abs(rect.width - rect.height) < 1);
-    await btn("Get Audiobook").click();
+    assert.equal(await btn("Send to Kindle").count(), 0);
+    await btn("Add to Audiobookshelf").click();
     await ready("A Minor Season is ready");
     await toast.getByText("Listen", { exact: true }).click();
-    await page.getByText(/Listening preview ·/).waitFor();
+    await page.getByText(/Audiobookshelf preview ·/).waitFor();
     await library();
     await card("A Minor Season").click();
-    await btn("Listen").waitFor();
+    await btn("Listen in Audiobookshelf").waitFor();
+    assert.equal(await btn("Send to Kindle").count(), 0);
     console.log(
       engine.name(),
       "persistent failure, next edition, audiobook and Listen preview passed",
@@ -185,6 +229,14 @@ async function flow(engine) {
     await page.locator(".hit").first().click();
     await btn("Get & Send to Kindle").click();
     await library();
+    await pill.filter({ hasText: "Downloading Drift Atlas" }).waitFor();
+    await pill.click();
+    await page
+      .locator(".task")
+      .filter({ hasText: /Downloading/ })
+      .waitFor();
+    await close();
+    await pill.filter({ hasText: "Adding to Library" }).waitFor();
     await pill
       .filter({ hasText: "Sending to Kindle" })
       .waitFor({ timeout: 9000 });
@@ -197,7 +249,9 @@ async function flow(engine) {
     await btn("Newest").click();
     await find("Drift Atlas");
     await btn("Get Drift Atlas ebook").click();
+    await btn("Audiobooks").click();
     await btn("Get Drift Atlas audiobook").click();
+    await btn("All").click();
     await pill.filter({ hasText: "Adding 2 books" }).waitFor();
     await pill.click();
     await btn("Cancel Drift Atlas").last().click();
@@ -253,9 +307,9 @@ async function flow(engine) {
       document.activeElement?.matches(".trigger"),
     );
     await page.goto(url + "/#/find");
-    await page.locator(".discover").waitFor();
+    await page.locator(".discover .card").first().waitFor();
     await page.goto(url + "/#/book/sample-07");
-    await btn("Change edition (3)").click();
+    await btn("Change edition (3 available)").click();
     await page.getByRole("radio").last().check();
     await btn("Download Selected Edition").click();
     await pill.click();
@@ -272,7 +326,7 @@ async function flow(engine) {
         await page.goto(url + "/#/book/" + b.id);
         await page.locator(".detail h1").filter({ hasText: b.title }).waitFor();
         if (!(await btn("Send to Kindle").isVisible())) {
-          await btn("Get Book").click();
+          await btn("Add to Library").click();
           await ready(b.title + " is ready");
           await toast.getByText("Open", { exact: true }).click();
         }

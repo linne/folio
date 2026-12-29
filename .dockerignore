@@ -13,5 +13,7 @@
 !server/**
 
 !scripts/backup.mjs
+!docs/
+!docs/openapi.yaml
 !LICENSE
 !THIRD_PARTY_NOTICES.txt

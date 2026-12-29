@@ -67,6 +67,9 @@ test("C2 C3 scan drift, rename, removal, stable links, stale work, backup and re
   assert.equal(lib.count, 11);
   assert.equal(lib.book(link).title, "A New Name");
   assert.equal(downloaded, 0);
+  lib.db.exec(
+    "INSERT INTO operations VALUES('pending',1,'{}'),('done',0,'{}')",
+  );
   const backup = execFileSync(process.execPath, ["scripts/backup.mjs"], {
     env: { ...process.env, FOLIO_DB: f.config.store, FOLIO_BACKUP_DIR: f.dir },
   });
@@ -74,6 +77,15 @@ test("C2 C3 scan drift, rename, removal, stable links, stale work, backup and re
   fs.writeFileSync(store, backup);
   const restored = new LibraryIndex({ ...f.config, store });
   assert.equal(restored.count, 11);
+  assert.equal(
+    restored.db.prepare("SELECT id FROM operations").get()?.id,
+    "done",
+  );
+  assert.equal(
+    restored.db.prepare("SELECT count(*) n FROM operations").get()?.n,
+    1,
+  );
+  assert.equal(lib.db.prepare("SELECT count(*) n FROM operations").get()?.n, 2);
   assert.equal(restored.book(link).title, "A New Name");
   assert.equal(restored.connection.source, lib.connection.source);
   restored.db.close();
@@ -83,6 +95,7 @@ test("C2 C3 scan drift, rename, removal, stable links, stale work, backup and re
   lib.disconnect();
   await pending;
   assert.equal(lib.count, 0);
+  assert.equal(lib.db.prepare("SELECT count(*) n FROM operations").get()?.n, 0);
   assert.equal(lib.db.prepare("SELECT count(*) n FROM kv").get()!.n, 0);
   freeze = false;
   await lib.connect({ url: f.config.pin });

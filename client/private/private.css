@@ -292,3 +292,44 @@
   border-left-width: 3px;
   border-radius: 2px;
 }
+.checks {
+  margin-top: 1rem;
+}
+.checks summary {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+  color: var(--action);
+}
+.checks summary::after {
+  content: "+";
+  margin-left: auto;
+}
+.checks[open] summary::after {
+  content: "−";
+}
+.checks > div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 6px;
+  padding-block: 6px;
+  border-top: 1px solid var(--line);
+  font-size: 0.875rem;
+}
+.checks [role="status"] {
+  grid-column: 1/-1;
+  justify-self: start;
+  padding: 5px 9px;
+  border-radius: 10px;
+  background: var(--status-error-soft);
+  color: var(--ink);
+}
+.checks [data-state="ok"] {
+  background: var(--status-success-soft);
+}
+.checks [data-state="pending"] {
+  background: var(--bg-elevated);
+}

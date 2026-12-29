@@ -4,10 +4,10 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { setup } from "./support.ts";
 import { buildApp } from "../server/app.ts";
-import { hash } from "../server/security.ts";
+import { hash, type Config } from "../server/security.ts";
 import type { Edition } from "../client/private/types.ts";
 
-export async function integrated() {
+export async function integrated(options: Partial<Config> = {}) {
   const f = await setup(),
     at = Date.now();
   const items = [
@@ -125,6 +125,7 @@ export async function integrated() {
     res.writeHead(200, { "content-type": "application/json" });
     res.end(JSON.stringify(response));
   });
+  Object.assign(f.config, options);
   f.config.relay = join(f.dir, "r.sock");
   relay.listen(f.config.relay);
   await once(relay, "listening");

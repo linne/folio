@@ -4,6 +4,34 @@ import { original } from "./files.ts";
 import { hash, Fault } from "./security.ts";
 import type { LibraryIndex } from "./index.ts";
 
+function mailTransport(c: LibraryIndex["c"]) {
+  const m = c.mail!;
+  const sink = c.sandbox && m.host === "127.0.0.1";
+  return nodemailer.createTransport({
+    host: m.host,
+    port: m.port,
+    secure: m.port === 465,
+    requireTLS: !sink,
+    ignoreTLS: !!sink,
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 30000,
+    auth: m.user ? { user: m.user, pass: m.pass } : undefined,
+    disableFileAccess: true,
+    disableUrlAccess: true,
+    logger: false,
+    debug: false,
+  });
+}
+export async function verifyMail(lib: LibraryIndex) {
+  const transport = mailTransport(lib.c);
+  try {
+    await transport.verify();
+  } finally {
+    transport.close();
+  }
+}
+
 export function status(lib: LibraryIndex, intent: string) {
   const row = lib.db
     .prepare("SELECT state FROM attempts WHERE intent=?")
@@ -92,22 +120,7 @@ export async function send(
         413,
       );
     signal.throwIfAborted();
-    const sink = c.sandbox && m.host === "127.0.0.1";
-    const transport = nodemailer.createTransport({
-      host: m.host,
-      port: m.port,
-      secure: m.port === 465,
-      requireTLS: !sink,
-      ignoreTLS: !!sink,
-      connectionTimeout: 10000,
-      greetingTimeout: 10000,
-      socketTimeout: 30000,
-      auth: m.user ? { user: m.user, pass: m.pass } : undefined,
-      disableFileAccess: true,
-      disableUrlAccess: true,
-      logger: false,
-      debug: false,
-    });
+    const transport = mailTransport(c);
     const close = () => transport.close();
     signal.addEventListener("abort", close, { once: true });
     try {

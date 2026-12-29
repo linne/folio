@@ -13,12 +13,14 @@ import {
   Play,
   ChevronRight,
 } from "lucide-react";
+import { Recovery } from "./Activity";
 import { Cover, Sheet, Rating, Rail, useFolio } from "./common";
 import {
   byline,
   duration,
   mediaLabel,
   failed,
+  failureIds,
   active,
   status,
   type Volume,
@@ -67,6 +69,7 @@ export function Detail({ v }: { v: Volume }) {
     open,
     close,
     setPanel,
+    chooseEdition,
     setPrefs,
     get,
     play,
@@ -90,9 +93,9 @@ export function Detail({ v }: { v: Volume }) {
     format &&
     ["epub", "pdf"].includes(format.format) &&
     (!format.size || format.size <= 200000000);
-  const ranked = rankEditions(v.editions, prefs),
+  const ranked = rankEditions(v.editions, prefs, failureIds(v, state.jobs)),
     best = ranked[0];
-  const job = state.jobs.find((j) => j.volume.id === v.id);
+  const job = state.jobs.find((j) => !j.quiet && j.volume.id === v.id);
   const triage = (
     field: "want" | "favourite",
     label: string,
@@ -138,11 +141,17 @@ export function Detail({ v }: { v: Volume }) {
             <Ellipsis />
           </button>
         ) : (
-          <span className="available">Available to Add</span>
+          <span className="available">Available to Get</span>
         )}
       </div>
       <div className="hero">
         <Cover v={v} square={audio} hero />
+        {v.series && (
+          <p className="series">
+            {v.series}
+            {v.seriesIndex != null && " · Book " + v.seriesIndex}
+          </p>
+        )}
         <h1>{v.title}</h1>
         <button className="author-link" onClick={() => search(byline(v))}>
           {byline(v)}
@@ -216,9 +225,11 @@ export function Detail({ v }: { v: Volume }) {
             <ChevronRight size={16} />
           </button>
         )}
-        {job && (active(job) || failed(job)) ? (
+        {job && failed(job) ? (
+          <Recovery j={job} />
+        ) : job && active(job) ? (
           <button className="primary" onClick={showActivity}>
-            {failed(job) ? "View activity" : status(job)}
+            {status(job)}
           </button>
         ) : live && own && !v.detailLoaded ? (
           <p role="status">
@@ -229,7 +240,19 @@ export function Detail({ v }: { v: Volume }) {
               </button>
             )}
           </p>
-        ) : live && own && audio ? null : live && own && !sendable ? (
+        ) : live && own && audio ? (
+          v.audiobookUrl ? (
+            <a className="primary" rel="noreferrer" href={v.audiobookUrl}>
+              <Headphones size={18} />
+              Listen in Audiobookshelf
+            </a>
+          ) : (
+            <p className="preview-hint">
+              Add your Audiobookshelf web address on the server to open this
+              recording.
+            </p>
+          )
+        ) : live && own && !sendable ? (
           format ? (
             live.download(format, true)
           ) : (
@@ -240,7 +263,7 @@ export function Detail({ v }: { v: Volume }) {
             {audio ? (
               <>
                 <Play size={18} />
-                Listen
+                Listen in Audiobookshelf
               </>
             ) : (
               <>
@@ -251,10 +274,15 @@ export function Detail({ v }: { v: Volume }) {
           </button>
         ) : (
           <>
-            <button className="primary" onClick={() => get(v)}>
-              {audio ? "Get Audiobook" : "Get Book"}
+            <button
+              className="primary"
+              disabled={!best}
+              onClick={() => get(v, { edition: best?.edition })}
+            >
+              {audio ? "Add to Audiobookshelf" : "Add to Library"}
             </button>
             {!audio &&
+              best &&
               (!live || ["pdf", "epub"].includes(best?.edition.format)) && (
                 <button
                   className="secondary"
@@ -270,19 +298,22 @@ export function Detail({ v }: { v: Volume }) {
                   After import, confirm sharing or email in this window.
                 </p>
               )}
-            {best && (
-              <div className="recommend">
-                Recommended: {best.displayLabel} ·{" "}
-                {audio && v.duration
-                  ? duration(v)
-                  : lang(best.edition) +
-                    " · " +
-                    formatBytes(best.edition.sizeBytes)}
-                <button className="link" onClick={() => setPanel("editions")}>
-                  Change edition ({ranked.length})
-                </button>
-              </div>
-            )}
+            <div className="recommend">
+              {best ? (
+                <>
+                  <strong>Recommended edition</strong>
+                  <span>
+                    {best.edition.format.toUpperCase()} ·{" "}
+                    {formatBytes(best.edition.sizeBytes)} · {lang(best.edition)}
+                  </span>
+                </>
+              ) : (
+                <span>No untried editions left</span>
+              )}
+              <button className="link" onClick={() => chooseEdition(v)}>
+                Change edition ({v.editions.length} available)
+              </button>
+            </div>
           </>
         )}
         {own && !live && (
@@ -302,7 +333,7 @@ export function Detail({ v }: { v: Volume }) {
           {triage("want", "Want to Read", <Bookmark size={17} />)}
           {triage("favourite", "Favourite", <Heart size={17} />)}
         </div>
-        {other && !dual && !other.added && own && (
+        {other && !dual && !other.added && (
           <button className="companion" onClick={() => open(other)}>
             {audio ? <BookOpen /> : <Headphones />}View{" "}
             {mediaLabel(other).toLowerCase()} edition
@@ -319,7 +350,17 @@ export function Detail({ v }: { v: Volume }) {
 
 export function Editions({ v }: { v: Volume }) {
   const { prefs, get, state } = useFolio();
-  const editions = rankEditions(v.editions, prefs);
+  const job = state.jobs.find(
+    (j) => j.volume.id === v.id && j.phase === "failed",
+  );
+  const excluded = failureIds(v, state.jobs);
+  const editions = [
+    ...rankEditions(v.editions, prefs, excluded),
+    ...rankEditions(
+      v.editions.filter((e) => excluded.includes(e.id)),
+      prefs,
+    ).map((e) => ({ ...e, isRecommended: false })),
+  ];
   const [choice, pick] = useState(0);
   const picked = (editions[choice] ?? editions[0]).edition;
   return (
@@ -335,11 +376,16 @@ export function Editions({ v }: { v: Volume }) {
               <input
                 type="radio"
                 name="format"
-                checked={i === choice}
+                disabled={excluded.includes(e.id)}
+                checked={i === choice && !excluded.includes(e.id)}
                 onChange={() => pick(i)}
               />
               <span>
-                {isRecommended && <small>Recommended</small>}
+                {excluded.includes(e.id) ? (
+                  <small className="bad">Failed</small>
+                ) : (
+                  isRecommended && <small>Recommended</small>
+                )}
                 <strong>{displayLabel}</strong>
                 <span>
                   {lang(e)} · {formatBytes(e.sizeBytes)} · {displayReason}
@@ -360,7 +406,18 @@ export function Editions({ v }: { v: Volume }) {
           <p>{picked.rawFilename} · Fictional sample</p>
         )}
       </details>
-      <button className="primary" onClick={() => get(v, { edition: picked })}>
+      <button
+        className="primary"
+        disabled={excluded.includes(picked.id)}
+        onClick={() =>
+          get(v, {
+            edition: picked,
+            ...(job
+              ? { retry: "next", jobKey: job.key, autoSend: job.prepareKindle }
+              : {}),
+          })
+        }
+      >
         Download Selected Edition
       </button>
     </Sheet>

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, Download as Arrow, Share, Send } from "lucide-react";
 import { Sheet, type DeliveryProps } from "../shared/ui";
+import type { Task } from "../shared/v2/domain";
+import { library } from "./collection";
 import type { Format } from "../shared/model";
 import { api, request, message, RequestError, type Status } from "./api";
 export function Download({
@@ -99,8 +101,9 @@ const outcomes: Record<string, string> = {
 };
 export function Delivery({
   status,
+  report,
   ...props
-}: DeliveryProps & { status: Status }) {
+}: DeliveryProps & { status: Status; report: (task: Task) => void }) {
   const { book, format, close } = props;
   const name = format.format.toUpperCase();
   const possible =
@@ -120,6 +123,38 @@ export function Delivery({
     [result, setResult] = useState("");
   const [intent] = useState(() => crypto.randomUUID()),
     sent = useRef(false);
+  const [start] = useState(Date.now);
+  function track(
+    phase: "sending" | "sendFailed" | "ready",
+    method: Task["method"],
+    label: string,
+    code?: string,
+  ) {
+    report({
+      key: "delivery-" + book.id,
+      volume: { ...library([book])[0], detailLoaded: true },
+      edition: {
+        id: format.format,
+        format: format.format,
+        language: "",
+        sizeBytes: format.size || 0,
+        mediaType: "ebook",
+      },
+      phase,
+      label,
+      start,
+      updated: Date.now(),
+      progress: phase === "ready" ? 100 : 0,
+      deliveryOnly: true,
+      explanation: phase === "sendFailed" ? label : undefined,
+      outcome: phase === "ready" ? book.title + " · " + label : undefined,
+      technical: code,
+      canRetry: code !== "unknown" && code !== "submitting",
+      method,
+      failedEditionIds: [],
+      autoSendToKindle: false,
+    });
+  }
   useEffect(() => {
     if (mode !== "preparing") return;
     const ctrl = new AbortController();
@@ -150,6 +185,12 @@ export function Delivery({
         select("share");
       } catch (e) {
         if (!ctrl.signal.aborted) {
+          track(
+            "sendFailed",
+            "Native Share",
+            message(e),
+            "FILE_PREPARATION_FAILED",
+          );
           fail(message(e));
           select("failed");
         }
@@ -160,11 +201,21 @@ export function Delivery({
   async function share() {
     if (!file) return;
     try {
+      track("sending", "Native Share", "Opening share sheet…");
       await navigator.share({ files: [file] });
+      track("ready", "Native Share", "Shared with app");
       close();
     } catch (e) {
-      if (e instanceof DOMException && e.name === "AbortError") close();
-      else {
+      if (e instanceof DOMException && e.name === "AbortError") {
+        track("ready", "Native Share", "Sharing cancelled");
+        close();
+      } else {
+        track(
+          "sendFailed",
+          "Native Share",
+          "Sharing failed. Download the original file instead.",
+          "SHARE_UNAVAILABLE",
+        );
         fail("Sharing wasn’t available. Download the file to continue.");
         select("web");
       }
@@ -174,6 +225,12 @@ export function Delivery({
     if (sent.current) return;
     sent.current = true;
     select("sending");
+    track("sending", "Email", "Sending to Kindle…");
+    const record = (code: string, info?: string) => {
+      const label = info || outcomes[code] || outcomes.unknown;
+      setResult(label);
+      track(code === "accepted" ? "ready" : "sendFailed", "Email", label, code);
+    };
     try {
       const r = await api<{ state: string }>("kindle/attempts", "POST", {
         intent,
@@ -181,18 +238,18 @@ export function Delivery({
         format: format.file.split("/").at(-1),
         confirm: true,
       });
-      setResult(outcomes[r.state] || outcomes.unknown);
+      record(r.state);
     } catch (e) {
       if (
         e instanceof RequestError &&
         [400, 403, 409, 413, 502].includes(e.status)
       )
-        setResult(e.message);
+        record(e.status === 409 ? "unknown" : "SMTP_" + e.status, e.message);
       else {
         const r = await api<{ state: string }>(
           "kindle/attempts/" + intent,
         ).catch(() => null);
-        setResult(outcomes[r?.state || "unknown"] || outcomes.unknown);
+        record(r?.state || "unknown");
       }
     } finally {
       select("result");

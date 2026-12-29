@@ -18,6 +18,51 @@ export type Queue = {
   failNext?: Task["failure"];
 };
 export const empty: Queue = { jobs: [], announcement: "" };
+// Restore failures against the vetted catalog only. Never hydrate a URL or
+// a book from browser storage, or replay a job on page load.
+export function restore(books: Volume[], journal: string | null): Queue {
+  if (!journal) return empty;
+  try {
+    const saved = JSON.parse(journal);
+    if (!Array.isArray(saved)) return empty;
+    const now = Date.now();
+    const jobs = books.flatMap((volume): Task[] => {
+      const row = saved.find((x) => x?.book === volume.id);
+      const edition = volume.editions.find((e) => e.id === row?.edition);
+      if (!edition || !["failed", "sendFailed"].includes(row.phase)) return [];
+      const send = row.phase === "sendFailed";
+      if ((send && volume.kind !== "ebook") || (!send && volume.added))
+        return [];
+      return [
+        {
+          volume,
+          edition,
+          phase: row.phase,
+          start: now,
+          updated: now,
+          progress: send ? 100 : 0,
+          failure: send ? "send" : "download",
+          autoSendToKindle:
+            volume.kind === "ebook" && (send || row.send === true),
+          method:
+            row.method === "Native Share" || row.method === "Download"
+              ? row.method
+              : "Email",
+          failedEditionIds: volume.editions
+            .filter(
+              (e) =>
+                (Array.isArray(row.failed) && row.failed.includes(e.id)) ||
+                (!send && e === edition),
+            )
+            .map((e) => e.id),
+        },
+      ];
+    });
+    return { ...empty, jobs };
+  } catch {
+    return empty;
+  }
+}
 export type Action =
   | { type: "tick"; now: number }
   | { type: "dismiss" }
@@ -93,7 +138,14 @@ export function queue(state: Queue, a: Action): Queue {
       const jobs = state.jobs.flatMap((j) => {
         if (j.volume.id !== a.id) return [j];
         if (!imported(j)) return [];
-        return [{ ...j, phase: "ready" as const, autoSendToKindle: false }];
+        return [
+          {
+            ...j,
+            phase: "ready" as const,
+            autoSendToKindle: false,
+            failure: undefined,
+          },
+        ];
       });
       return { ...state, jobs, announcement: "Activity dismissed." };
     }
@@ -101,34 +153,43 @@ export function queue(state: Queue, a: Action): Queue {
       const { v, p, options: o, now } = a;
       const previous = state.jobs.find((j) => j.volume.id === v.id);
       if (
-        (v.added && o.retry !== "send") ||
-        (previous && (!failed(previous) || !o.retry))
+        (v.added && !o.delivery && o.retry !== "send") ||
+        (previous &&
+          (active(previous) ||
+            (!o.delivery && (!failed(previous) || !o.retry))))
       )
         return state;
-      const sendAgain = o.retry === "send" && previous?.phase === "sendFailed";
+      const sendAgain =
+        !!o.delivery ||
+        (o.retry === "send" && previous?.phase === "sendFailed");
+      if (sendAgain && v.kind !== "ebook") return state;
       const edition =
-        o.retry === "next" && previous
+        o.retry === "next" && previous && !o.edition
           ? fallback(previous, p)
-          : (previous?.edition ??
-            o.edition ??
-            selectBestEdition(v.editions, p)?.edition);
+          : (o.edition ??
+            (o.retry === "same" || sendAgain ? previous?.edition : undefined) ??
+            selectBestEdition(v.editions, p, previous?.failedEditionIds)
+              ?.edition);
       if (!edition || !v.editions.some((x) => x.id === edition.id))
         return state;
       const autoSendToKindle =
-        v.kind === "ebook" && !!(previous?.autoSendToKindle ?? o.autoSend);
+        v.kind === "ebook" &&
+        !!(sendAgain || previous?.autoSendToKindle || o.autoSend);
       const failure =
-        state.failNext === "send" && !autoSendToKindle
+        (state.failNext === "send" && !autoSendToKindle) ||
+        (sendAgain && state.failNext === "download")
           ? undefined
           : state.failNext;
       const job: Task = {
-        volume: previous?.volume ?? v,
+        volume: v,
+        deliveryOnly: !!o.delivery || previous?.deliveryOnly,
         edition,
         phase: sendAgain ? "sending" : "queued",
         progress: sendAgain ? 100 : 0,
         start: sendAgain ? now - 5700 : now,
         updated: now,
         autoSendToKindle,
-        method: previous?.method ?? p.method,
+        method: o.delivery ?? previous?.method ?? p.method,
         failedEditionIds: previous?.failedEditionIds ?? [],
         failure,
       };

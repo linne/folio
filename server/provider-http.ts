@@ -5,7 +5,12 @@ import { readFileSync } from "node:fs";
 export class Service {
   #root: string;
   #key: string;
-  constructor(url: string, keyFile: string, allowHttp: boolean) {
+  constructor(
+    url: string,
+    keyFile: string,
+    allowHttp: boolean,
+    inline?: string,
+  ) {
     try {
       const u = new URL(url);
       if (
@@ -19,7 +24,8 @@ export class Service {
       )
         throw Error();
       this.#root = u.href.replace(/\/+$/, "").replace(/\/api$/, "") + "/api/";
-      this.#key = readFileSync(keyFile, "utf8").trim();
+      this.#key =
+        (keyFile && readFileSync(keyFile, "utf8").trim()) || inline || "";
       if (!/^[\x21-\x7e]{8,4096}$/.test(this.#key)) throw Error();
     } catch {
       throw Error("Check the provider URL, HTTPS and mounted token file.");
@@ -44,7 +50,9 @@ export class Service {
       Number(res.headers.get("content-length")) > max
     ) {
       await res.body?.cancel();
-      throw Error("Provider request failed.");
+      throw Error(
+        [401, 403].includes(res.status) ? "credentials" : "unreachable",
+      );
     }
     let size = 0;
     const pieces = [];

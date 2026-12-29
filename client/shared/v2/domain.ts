@@ -10,7 +10,7 @@ export type Kind = MediaType;
 export type Scope = "all" | Kind;
 export type Shelf = Scope | "want" | "favourite";
 export type Density = "standard" | "large" | "list";
-export type Tab = "library" | "discover" | "search";
+export type Tab = "library" | "search";
 export type Method = "Email" | "Native Share" | "Download";
 export interface Volume extends Book {
   workId: string;
@@ -139,6 +139,22 @@ export function sorted<T extends { item: Volume; added: number }>(
   );
 }
 
+export function formats(v: Volume) {
+  return v.availableFormats?.length
+    ? v.availableFormats
+    : v.kind === "audiobook"
+      ? []
+      : v.formats.map((f) => f.format);
+}
+export function failureIds(v: Volume, jobs: Task[]) {
+  return [
+    ...new Set(
+      jobs
+        .filter((j) => j.volume.id === v.id)
+        .flatMap((j) => j.failedEditionIds),
+    ),
+  ];
+}
 export type Stage =
   | "queued"
   | "downloading"
@@ -151,6 +167,9 @@ export interface Task {
   key?: string;
   label?: string;
   explanation?: string;
+  technical?: string;
+  deliveryOnly?: boolean;
+  outcome?: string;
   canRetry?: boolean;
   quiet?: boolean;
   indeterminate?: boolean;
@@ -195,6 +214,7 @@ export function status(j: Task) {
   }
 }
 export function completion(j: Task) {
+  if (j.outcome) return j.outcome;
   return (
     j.volume.title + (j.autoSendToKindle ? " sent to Kindle" : " is ready")
   );
@@ -202,11 +222,19 @@ export function completion(j: Task) {
 export function includeArrivals(catalog: Volume[], jobs: Task[]) {
   return catalog.map((v) => {
     const j = jobs.find((x) => x.volume.id === v.id && imported(x));
-    return j ? { ...v, added: j.start } : v;
+    return j
+      ? {
+          ...v,
+          added: v.added ?? j.start,
+          availableFormats:
+            v.kind === "audiobook" ? [j.edition.format] : v.availableFormats,
+        }
+      : v;
   });
 }
 export type StartOptions = {
   jobKey?: string;
+  delivery?: Method;
   autoSend?: boolean;
   edition?: EditionCandidate;
   retry?: "same" | "next" | "send";
@@ -228,6 +256,7 @@ export interface LiveLibrary {
   detailError: string;
   retryDetail: () => void;
   lookup: (term: string) => void;
+  reloadOffer: (job: Task) => Promise<Volume | undefined>;
   term: string;
   busy: boolean;
   info: string;

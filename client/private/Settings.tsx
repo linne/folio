@@ -2,6 +2,65 @@ import { useState } from "react";
 import { Modal, Rating, Cover } from "../shared/ui";
 import { api, type Preview, type Status, message } from "./api";
 import { csvMax, minimize } from "./csv";
+const names = {
+  calibre_web: "Calibre / Calibre-Web",
+  audiobookshelf: "Audiobookshelf",
+  shelfmark: "Shelfmark",
+  kindle_delivery: "Kindle email",
+};
+function Checks() {
+  const [results, set] = useState<Record<string, string>>({});
+  const status: Record<string, string> = {
+    ok: "Connected",
+    pending: "Checking…",
+    invalid_credentials: "Check your credentials or token.",
+    unreachable: "Check the server address, network and certificate.",
+    timeout: "Timed out. Check the network and try again.",
+  };
+  async function test(k: string) {
+    const show = (s: string) => set((old) => ({ ...old, [k]: s }));
+    show("pending");
+    try {
+      const r = await api<{ status: string; reason?: string }>(
+        "diagnostics/" + k,
+        "POST",
+      );
+      show(r.reason || r.status);
+    } catch {
+      show("unreachable");
+    }
+  }
+  return (
+    <details className="checks">
+      <summary>Test connections</summary>
+      {Object.entries(names).map(([k, name]) => {
+        const result = results[k];
+        return (
+          <div key={k}>
+            <strong>{name}</strong>
+            <button
+              className="link"
+              aria-label={"Test connection to " + name}
+              disabled={result === "pending"}
+              onClick={() => test(k)}
+            >
+              Test connection
+            </button>
+            {result && (
+              <p role="status" data-state={result}>
+                {status[result] ||
+                  (k === "kindle_delivery"
+                    ? "Configure SMTP and a Kindle address on the server."
+                    : "Configure this service on the server first.")}
+              </p>
+            )}
+          </div>
+        );
+      })}
+      <p>Checks access only. No book or email is sent.</p>
+    </details>
+  );
+}
 export function Settings({
   s,
   update,
@@ -166,6 +225,7 @@ export function Settings({
           </p>
           <p className="catalog-url">{s.opdsUrl}</p>
           {s.error && <p role="alert">{s.error}</p>}
+          <Checks />
           {integrations}
           <h3>Goodreads</h3>
           <p>

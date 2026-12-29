@@ -1,16 +1,19 @@
 import { createRoot } from "react-dom/client";
 import { useEffect, useState, useReducer } from "react";
 import { Folio } from "../shared/v2/Folio";
-import { active, includeArrivals, type Volume } from "../shared/v2/domain";
+import {
+  active,
+  failed,
+  includeArrivals,
+  type Volume,
+} from "../shared/v2/domain";
 import { prepare } from "./catalog";
-import { empty, queue } from "./simulation";
+import { restore, queue } from "./simulation";
 import "./demo.css";
 
 function App() {
   const [catalog, load] = useState<Volume[]>(),
     [error, fail] = useState(false);
-  const [state, dispatch] = useReducer(queue, empty);
-  const busy = state.jobs.some(active);
   useEffect(() => {
     fetch("/demo-data/catalog.json", { credentials: "omit" })
       .then((r) => r.json())
@@ -25,6 +28,48 @@ function App() {
       })
       .catch(() => fail(true));
   }, []);
+  if (error)
+    return (
+      <main className="fallback">
+        <p role="alert">Couldn’t open the sample library.</p>
+        <button className="primary" onClick={() => location.reload()}>
+          Try again
+        </button>
+      </main>
+    );
+  if (!catalog)
+    return (
+      <p className="fallback" role="status">
+        Opening library…
+      </p>
+    );
+  return <Simulation catalog={catalog} />;
+}
+function Simulation({ catalog }: { catalog: Volume[] }) {
+  const [state, dispatch] = useReducer(queue, catalog, (books) => {
+    try {
+      return restore(books, sessionStorage.getItem("folio.demo.unresolved"));
+    } catch {
+      return restore(books, null);
+    }
+  });
+  const busy = state.jobs.some(active);
+  const journal = JSON.stringify(
+    state.jobs.filter(failed).map((j) => ({
+      book: j.volume.id,
+      edition: j.edition.id,
+      failed: j.failedEditionIds,
+      send: j.autoSendToKindle,
+      phase: j.phase,
+      method: j.method,
+    })),
+  );
+  useEffect(() => {
+    try {
+      if (journal === "[]") sessionStorage.removeItem("folio.demo.unresolved");
+      else sessionStorage.setItem("folio.demo.unresolved", journal);
+    } catch {}
+  }, [journal]);
   useEffect(() => {
     if (!busy) return;
     const tick = () => dispatch({ type: "tick", now: Date.now() });
@@ -41,21 +86,6 @@ function App() {
       return () => clearTimeout(t);
     }
   }, [state.ready]);
-  if (error)
-    return (
-      <main className="fallback">
-        <p role="alert">Couldn’t open the sample library.</p>
-        <button className="primary" onClick={() => location.reload()}>
-          Try again
-        </button>
-      </main>
-    );
-  if (!catalog)
-    return (
-      <p className="fallback" role="status">
-        Opening library…
-      </p>
-    );
   return (
     <Folio
       session={{
