@@ -1,8 +1,8 @@
 {
   "name": "folio",
-  "version": "0.1.0",
+  "version": "2.0.0",
   "private": true,
-  "description": "A self-hosted, mobile-first Calibre companion for browsing books and sending them to Kindle.",
+  "description": "A mobile-first library for Calibre, with Kindle delivery and optional audiobook and discovery integrations.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -19,7 +19,7 @@
     "demo": "npm run build:demo && npm run audit:demo && npm run preview:demo",
     "fixtures": "python3 -B tools/check_fixtures.py && python3 -B tools/check_demo.py",
     "check": "tsc --noEmit",
-    "verify": "npm run fixtures && npm run build && npm test && npm run test:e2e && npm run pack:demo",
+    "verify": "npm run fixtures && npm run build && npm test && npm run test:e2e && npm run test:ratings && npm run test:discovery && node tests/demo-tour.mjs && node tests/demo-discovery.mjs && npm run pack:demo",
     "build": "npm run check && npm run build:private && npm run build:demo && npm run audit:demo",
     "build:demo": "node scripts/build.mjs demo",
     "preview:demo": "node scripts/static.mjs",
@@ -30,7 +30,10 @@
     "test:e2e": "node tests/browsers.mjs",
     "format": "prettier --write client server scripts tests",
     "pack:demo": "python3 -B scripts/pack.py",
-    "notices": "node scripts/notices.mjs"
+    "notices": "node scripts/notices.mjs",
+    "test:discovery": "node tests/discovery.mjs",
+    "test:ratings": "node tests/lookup.mjs",
+    "test:demo": "node tests/demo-tour.mjs && node tests/browsers.mjs --demo && node tests/demo-discovery.mjs"
   },
   "dependencies": {
     "@fastify/cookie": "11.1.6",
@@ -46,7 +49,8 @@
     "papaparse": "5.7.2",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "saxes": "6.0.0"
+    "saxes": "6.0.0",
+    "web-push": "4.0.0"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
@@ -56,6 +60,7 @@
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@types/smtp-server": "3.5.13",
+    "@types/web-push": "3.6.4",
     "playwright": "1.66.1",
     "prettier": "3.10.3",
     "sharp": "0.35.6",

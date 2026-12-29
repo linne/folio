@@ -2,9 +2,11 @@
 
 ## Shared interface
 
-The React components in `client/shared` render a shelf, compact search rows, detail view and a modal handoff. A provider supplies pages, details, rating text, downloads and delivery. The two Vite roots import their respective providers at build time. Both use hash routes. Each detail link contains only a source-scoped opaque ID or a fictional sample ID. Search lives in memory. A session is required to resolve every private ID.
+The React components in `client/shared/v2` render Library, Discover, Search, book details and Activity. Each Vite entry point provides a session. The static version uses an in-memory queue of fictional items. The self-hosted version uses authenticated requests and optional relay capabilities. Only a source-scoped ID or a fictional ID appears in a book link.
 
-The library stays mounted behind a book. History preserves the query and focused item, and a refresh waits until the user leaves a detail or menu. The shelf restores the offset around a visible book if an updated page contains it. Cursor reads use SQLite order, folded Unicode text and a revision plus query binding. An older request cannot overwrite newer results. Each page contains at most 48 items. Rendering grows with the number of pages visited.
+The library stays mounted behind the detail screen. Search terms and pending Kindle handoffs stay in memory. The browser stores display choices and opaque IDs for favourites, reading marks and the reading list. Search and sort run on the in-memory metadata. A revision-bound cursor loads 48 records at a time. The first page can render immediately while Folio reads the rest. A revision change restarts that read. After initial indexing, a failed read leaves the last completed collection intact. The grid renders additional rows as the user scrolls. File links and full descriptions load on demand.
+
+The private adapter joins an ebook and audiobook only on unambiguous title and author matches. The two records keep their own covers, ratings, formats and identifiers. The current edition selection uses saved language and format preferences. The catalog remains read-only. See [optional integrations](integrations.md) for search, offers, transfer receipts and push notifications.
 
 ## Private service
 
@@ -15,11 +17,11 @@ The library stays mounted behind a book. History preserves the query and focused
 5. `server/index.ts` stages a scan in memory. A first page can be previewed before publication. A transaction replaces the complete list and metadata together. Reopening an interrupted database clears the in-progress flag. Manual refresh joins a running job. Visible clients check every five minutes, with failure backoff. Cover requests use five upstream slots and bounded in-memory caching. Downloads begin only after user intent. Disconnect aborts scoped reads and invalidates credentials, imports, sessions, private links and the saved catalog.
 6. CSV parsing occurs in the browser. The API accepts only minimized fields. Preview IDs expire after five minutes and bind to the session and catalog revision. Duplicate ISBNs, contradictory IDs and invalid scores do not supply community averages. The observation time records when Folio checked the data.
 7. `server/files.ts` checks content type, file signatures and limits. The original route streams downloads. Share preparation is memory-bounded and cancellable. `server/mail.ts` constructs the complete MIME email before contacting the fixed SMTP server. A unique intent and binding are persisted before submission. An interrupted submission becomes unknown on restart. Another confirmation of the same book, file and destination is blocked for 60 seconds. Existing SMTP acceptance cannot be recalled by disconnecting.
-8. A versioned service worker caches only enumerated JS, CSS, local fonts, icons and the offline document. Navigations use the network first. API calls, queries, mutations, links and books bypass the cache. When a worker is waiting, use Update Folio from the library menu with only one window open, or close all windows and reopen. The app never queues a transfer.
+8. A versioned service worker caches only enumerated JS, CSS, local fonts, icons and the offline document. Navigations use the network first. API calls, queries, mutations, links and books bypass the cache. When a worker is waiting, use Update Folio from Settings with only one window open, or close all windows and reopen. The worker never queues a transfer.
 
 ## Static build
 
-The demo provider reads only the verified sample catalog. Vite blocks private dependencies in its output graph. The static site has local fonts, no credentials, analytics, hosted backend, account setup, external rating links or delivery integration. The audit checks the signed-off asset list, hashes, build inventory and permitted file types. Playwright verifies the runtime request list and sample bytes.
+The demo provider reads only the verified sample catalog. Vite blocks private dependencies in its output graph. The static site uses system fonts and has no credentials, analytics, hosted backend, account setup, external rating links or delivery integration. The audit checks the signed-off asset list, hashes, build inventory and permitted file types. Playwright verifies the runtime request list and sample bytes.
 
 ## Limits
 

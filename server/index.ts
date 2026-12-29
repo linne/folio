@@ -21,10 +21,13 @@ import {
   type Import,
   type Layer,
   type Enriched,
+  type Snapshots,
   enrich,
   metadata,
   validateRows,
 } from "./ratings.ts";
+import type { Audio } from "./audio.ts";
+import { lookup } from "./apish.ts";
 import { cover } from "./files.ts";
 import type { Credentials } from "./upstream.ts";
 
@@ -40,6 +43,8 @@ export class LibraryIndex {
   controller = new AbortController();
   job?: Promise<void>;
   connecting = false;
+  lookingUp = false;
+  audio?: Audio;
   partial: Entry[] = [];
   preview?: { id: string; session: string; revision: string; imported: Import };
   covers = new Map<string, { data: Buffer; type: string }>();
@@ -105,6 +110,9 @@ export class LibraryIndex {
   get imported(): Import {
     return this.value("import", { date: 0, rows: [] });
   }
+  get snapshots(): Snapshots {
+    return this.value("apish", {});
+  }
   get opdsUrl() {
     return (this.c.opdsAlias || this.c.pin) + "/opds";
   }
@@ -113,6 +121,7 @@ export class LibraryIndex {
     const cfg = this.c;
     return {
       connected,
+      integrations: !!cfg.relay,
       pin: cfg.pin,
       opdsUrl: this.opdsUrl,
       catalogName: this.value("catalogName", "Calibre"),
@@ -123,7 +132,16 @@ export class LibraryIndex {
       error: this.value("error", ""),
       warning: this.value("warning", ""),
       count: this.count,
+      ...(this.audio && this.value("integrations", { audio: true }).audio
+        ? {
+            audioCount: this.audio.count,
+            audioRevision: this.audio.revision,
+            audioError: this.value("audioError", false),
+            audioScanning: !!this.audio.pending,
+          }
+        : {}),
       importCount: this.imported.rows.length,
+      lookupCount: Object.keys(this.snapshots).length,
       mail: cfg.mail
         ? cfg.mail.to.slice(0, 1) + "•••@" + cfg.mail.to.split("@")[1]
         : undefined,
@@ -259,6 +277,7 @@ export class LibraryIndex {
     this.db.exec("PRAGMA wal_checkpoint(TRUNCATE)");
   }
   start(auto = false) {
+    if (auto && this.lookingUp) return;
     if (this.job) return this.job;
     if (
       auto &&
@@ -328,7 +347,7 @@ export class LibraryIndex {
     date: number,
     source: string,
   ) {
-    const { books } = enrich(entries, layer, imported, date);
+    const { books } = enrich(entries, layer, imported, date, this.snapshots);
     this.db.exec("DELETE FROM books");
     const ins = this.db.prepare("INSERT INTO books VALUES(?,?,?,?,?,?,?)");
     books.forEach((b, i) =>
@@ -342,6 +361,7 @@ export class LibraryIndex {
         JSON.stringify(b),
       ),
     );
+    this.audio?.reindexRatings(layer);
     this.set("revision", token());
   }
   public(b: Enriched, id: string, detail = false): Book {
@@ -371,7 +391,19 @@ export class LibraryIndex {
           }))
         : [],
       ...(detail
-        ? { summary, ratingCount, observed, source, goodreads, isbn }
+        ? {
+            summary,
+            ratingCount,
+            observed,
+            source,
+            goodreads,
+            isbn,
+            lookupEligible: !!b.lookupKey && !rating,
+            lookupRevision:
+              this.c.apiShKey && b.lookupKey && !rating
+                ? this.revision
+                : undefined,
+          }
         : {}),
     };
   }
@@ -399,9 +431,12 @@ export class LibraryIndex {
       return { books, total: books.length, revision: this.revision };
     }
     const where = " WHERE instr(search,?)>0 ";
-    const total = Number(
-      this.db.prepare("SELECT count(*) n FROM books" + where).get(term)!.n,
-    );
+    const totals =
+      sort === "rating"
+        ? "SELECT count(*) n, count(rating) rated FROM books"
+        : "SELECT count(*) n FROM books";
+    const counts = this.db.prepare(totals + where).get(term)!;
+    const total = Number(counts.n);
     const rows = this.db
       .prepare(
         "SELECT id,record FROM books" +
@@ -416,6 +451,7 @@ export class LibraryIndex {
         this.public(JSON.parse(String(r.record)), String(r.id)),
       ),
       total,
+      rated: counts.rated == null ? undefined : Number(counts.rated),
       next: total > offset + 48 ? binding + "." + (offset + 48) : undefined,
       revision: this.revision,
     };
@@ -429,6 +465,80 @@ export class LibraryIndex {
       if (b) return { ...b, rating: null };
     }
     throw new Fault("This book is no longer in your library.", 404);
+  }
+  async fetchRating(
+    id: string,
+    input: { revision?: string; link?: unknown } | undefined,
+    session: string,
+    signal: AbortSignal,
+    audio?: Audio,
+  ) {
+    if (!this.c.apiShKey) throw new Fault("Rating lookup is disabled.", 404);
+    const recordings = id.startsWith("a-") ? audio : undefined;
+    const b = recordings ? recordings.entry(id) : this.book(id);
+    const revision = () =>
+      recordings ? this.revision + "-" + recordings.revision : this.revision;
+    const rev = revision();
+    if (
+      !b.lookupKey ||
+      b.rating ||
+      rev !== input?.revision ||
+      this.lookingUp ||
+      this.job
+    )
+      throw new Fault(
+        "Library changed or busy. Reopen this book and try again.",
+        409,
+      );
+    this.lookingUp = true;
+    try {
+      const snapshot = await lookup(this.c.apiShKey, b, input.link, signal);
+      signal.throwIfAborted();
+      if (
+        !this.db
+          .prepare("SELECT 1 FROM sessions WHERE id=? AND expires>?")
+          .get(session, Date.now())
+      )
+        throw new Fault("Unlock Folio to continue.", 401);
+      if (
+        revision() !== rev ||
+        (recordings && !this.value("integrations", { audio: true }).audio)
+      )
+        throw new Fault("Library changed. Reopen this book.", 409);
+      const updated = { ...b, ...snapshot, source: "API.SH" };
+      const snapshots = { ...this.snapshots, [b.lookupKey]: snapshot };
+      this.transaction(() => {
+        this.set("apish", snapshots);
+        if (recordings) recordings.saveRating(id, snapshot);
+        else
+          this.db
+            .prepare("UPDATE books SET rating=?, record=? WHERE id=?")
+            .run(snapshot.rating, JSON.stringify(updated), id);
+        this.set("revision", token());
+      });
+      return {
+        book: recordings
+          ? recordings.public(id, recordings.read(id, true), true)
+          : this.public(updated, id, true),
+        status: this.status(),
+      };
+    } finally {
+      this.lookingUp = false;
+    }
+  }
+  clearLookups() {
+    const source = this.connection.source;
+    this.transaction(() => {
+      this.set("apish", {});
+      this.replace(
+        this.entries(),
+        this.value("layer", {}),
+        this.imported,
+        this.checked,
+        source,
+      );
+    });
+    return this.status();
   }
   format(id: string, formatId: string) {
     const b = this.book(id),
@@ -469,9 +579,9 @@ export class LibraryIndex {
       .prepare("SELECT record FROM books ORDER BY pos")
       .all()
       .map((r) => {
-        const { id, title, authors, summary, cover, keys, formats } =
+        const { id, title, authors, summary, cover, keys, formats, added } =
           JSON.parse(String(r.record));
-        return { id, title, authors, summary, cover, keys, formats };
+        return { id, title, authors, summary, cover, keys, formats, added };
       });
   }
   previewRows(rows: unknown, session: string) {
@@ -483,6 +593,7 @@ export class LibraryIndex {
       this.value("layer", {}),
       { rows: validateRows(rows), date },
       this.checked,
+      this.snapshots,
     );
     const old = this.db
       .prepare("SELECT id,record FROM books ORDER BY pos")

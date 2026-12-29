@@ -1,6 +1,7 @@
 import type { Book } from "../shared/model";
 export type Status = {
   connected: boolean;
+  integrations?: boolean;
   opdsUrl: string;
   catalogName: string;
   newest: boolean;
@@ -14,6 +15,7 @@ export type Status = {
   storefront: string;
   preferMail: boolean;
   importCount: number;
+  lookupCount: number;
 };
 export type Session = Status & { csrf: string; expires: number };
 export type Preview = {
@@ -71,8 +73,9 @@ export async function api<T>(
   path: string,
   method = "GET",
   data?: unknown,
+  signal?: AbortSignal,
 ): Promise<T> {
-  return (await request("/api/" + path, method, data)).json();
+  return (await request("/api/" + path, method, data, signal)).json();
 }
 export function message(e: unknown) {
   return e instanceof RequestError

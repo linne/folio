@@ -51,9 +51,9 @@ for (const engine of [chromium, webkit]) {
           .evaluate((el) => el.scrollWidth <= el.clientWidth),
       );
       if (engine === chromium && width === 390)
-        await p.screenshot({ path: "test-results/screenshots/connect.png" });
+        await p.screenshot({ path: "test-results/verified/connect.png" });
       if (engine === chromium && width === 320)
-        await p.screenshot({ path: "test-results/screenshots/connect-small.png" });
+        await p.screenshot({ path: "dist/connect-small.png" });
     }
     await p.setViewportSize({ width: 390, height: 844 });
     if (engine === chromium) {
@@ -78,12 +78,11 @@ for (const engine of [chromium, webkit]) {
     await p.getByRole("alert").waitFor();
     await label("Password").fill("demo-only");
     await button("Connect").click();
-    await p.locator(".book").nth(11).waitFor();
-    await button("More options").click();
+    await p.locator(".library .grid .card").nth(11).waitFor();
     await button("Settings").click();
     await p.getByRole("heading", { name: "Fiction shelf" }).waitFor();
     await button("Close").click();
-    await button("More options").click();
+    await button("Settings").click();
     await button("Sign out").click();
     await label("Password").waitFor();
     assert.equal(await label("Password").inputValue(), "");
@@ -91,9 +90,9 @@ for (const engine of [chromium, webkit]) {
     await label("Username").fill("reader");
     await label("Password").fill("demo-only");
     await button("Sign in").click();
-    await p.locator(".book").nth(11).waitFor();
+    await p.locator(".library .grid .card").nth(11).waitFor();
     await p.reload();
-    await p.locator(".book").nth(11).waitFor();
+    await p.locator(".library .grid .card").nth(11).waitFor();
     assert(
       !(await p.evaluate(() =>
         [localStorage, sessionStorage].some((s) =>

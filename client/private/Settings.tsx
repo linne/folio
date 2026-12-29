@@ -7,11 +7,15 @@ export function Settings({
   update,
   close,
   disconnect,
+  integrations,
+  actions,
 }: {
   s: Status;
   update: (v: Status) => void;
   close: () => void;
   disconnect: () => void;
+  integrations?: React.ReactNode;
+  actions: React.ReactNode;
 }) {
   const [confirm, setConfirm] = useState(""),
     [preview, setPreview] = useState<Preview>(),
@@ -54,12 +58,16 @@ export function Settings({
           <h2>
             {confirm === "disconnect"
               ? "Disconnect Calibre?"
-              : "Clear imported ratings?"}
+              : confirm === "lookups"
+                ? "Clear API.SH ratings?"
+                : "Clear imported ratings?"}
           </h2>
           <p>
             {confirm === "disconnect"
               ? "This removes local credentials, the saved library and ratings, and signs out all devices. Calibre stays unchanged."
-              : "Folio will keep ratings from Calibre."}
+              : confirm === "lookups"
+                ? "Folio will keep your Calibre and CSV ratings. This only clears local copies."
+                : "Folio will keep Calibre and saved API.SH ratings."}
           </p>
           <button
             className="primary"
@@ -68,9 +76,19 @@ export function Settings({
               work(async () => {
                 if (confirm === "disconnect") {
                   await api("connection", "DELETE", { confirm: true });
+                  try {
+                    localStorage.removeItem("folio.library.v2");
+                  } catch {}
                   disconnect();
                 } else {
-                  update(await api("ratings/import", "DELETE"));
+                  update(
+                    await api(
+                      confirm === "lookups"
+                        ? "ratings/apish"
+                        : "ratings/import",
+                      "DELETE",
+                    ),
+                  );
                   setConfirm("");
                 }
               })
@@ -136,7 +154,7 @@ export function Settings({
         </>
       ) : (
         <>
-          <h2>Settings</h2>
+          {actions}
           <h3 className="catalog-name">{s.catalogName}</h3>
           <p>
             {s.count} books ·{" "}
@@ -148,6 +166,7 @@ export function Settings({
           </p>
           <p className="catalog-url">{s.opdsUrl}</p>
           {s.error && <p role="alert">{s.error}</p>}
+          {integrations}
           <h3>Goodreads</h3>
           <p>
             Import the average rating from your Goodreads export. Personal
@@ -170,6 +189,11 @@ export function Settings({
           {s.importCount > 0 && (
             <button className="link" onClick={() => setConfirm("clear")}>
               Clear {s.importCount} imported ratings
+            </button>
+          )}
+          {s.lookupCount > 0 && (
+            <button className="link" onClick={() => setConfirm("lookups")}>
+              Clear API.SH ratings ({s.lookupCount})
             </button>
           )}
           <h3>Kindle</h3>

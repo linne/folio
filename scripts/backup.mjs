@@ -14,6 +14,8 @@ try {
   await backup(db, dest);
   const copy = new DatabaseSync(dest);
   copy.exec("PRAGMA journal_mode=DELETE;DELETE FROM sessions;");
+  if (copy.prepare("SELECT 1 FROM sqlite_master WHERE name='devices'").get())
+    copy.exec("DELETE FROM devices");
   if (copy.prepare("PRAGMA integrity_check").get().integrity_check !== "ok")
     throw Error("Backup verification failed.");
   copy.close();

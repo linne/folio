@@ -2,6 +2,8 @@
 
 The ZIP contains the site at its root. Serve only the contents of this archive. Keep local configuration, tests and the private service off the static host.
 
+The [hosted preview](https://folio-sample-library.vercel.app/) and [screenshot tour](https://folio-sample-library.vercel.app/tour.html) use only the sample catalog. Reloading clears the queue and any simulated arrivals. Choose **Reset demo** in Settings to clear display choices and reading marks.
+
 ## Rebuild and inspect
 
 Use a clean source tree with Node 24, Python 3.10 or newer and no private configuration. The private entry point and server directory are unnecessary.
@@ -10,9 +12,12 @@ Use a clean source tree with Node 24, Python 3.10 or newer and no private config
 npm ci --ignore-scripts
 npm run build:demo
 npm run audit:demo
+npm run test:demo
 npm run pack:demo
 npm run preview:demo
 ```
+
+After interface changes, review all twelve fictional captures in `test-results/v2/` before running `node scripts/demo-tour.mjs`. This refreshes the tour images and their hashes. Build, audit and test again.
 
 The publisher should review the output inventory in `dist/audit.json`, which remains outside the site. Open the local preview and verify the browser request list. From the complete development tree run the full browser suite before publishing. After any asset change rerun the audit. Hashes cover the exact 26 sample files, including the 13 downloads.
 

@@ -83,13 +83,26 @@ const digest = (f) =>
     .update(fs.readFileSync(path.join(out, f)))
     .digest("hex");
 if (demo) {
-  write("mark.svg", mark);
+  write(
+    "mark.svg",
+    mark.replace("#07594a", "#c85a32").replace("#f5f6ef", "#faf9f7"),
+  );
   write(
     "404.html",
     '<!doctype html><html lang="en"><title>Page not found</title><h1>Page not found</h1><a href="/">Return to the sample library</a></html>',
   );
   fs.copyFileSync("scripts/headers", out + "/_headers");
   fs.cpSync("demo-data", out + "/demo-data", { recursive: true });
+  const css = files().find((f) => /^assets\/index-[\w-]+\.css$/.test(f));
+  if (!css) throw Error("Demo stylesheet missing");
+  write(
+    "tour.html",
+    fs
+      .readFileSync("client/demo/tour.html", "utf8")
+      .replace("__APP_CSS__", "/" + css),
+  );
+  fs.copyFileSync("client/demo/tour.css", out + "/tour.css");
+  fs.cpSync("client/demo/tour-v2", out + "/tour", { recursive: true });
   fs.writeFileSync(
     "dist/audit.json",
     JSON.stringify(
@@ -114,7 +127,14 @@ if (demo) {
         : mark;
     write(
       file + ".png",
-      await sharp(Buffer.from(art)).resize(size).png().toBuffer(),
+      await sharp(
+        Buffer.from(
+          art.replace("#07594a", "#c85a32").replace("#f5f6ef", "#faf9f7"),
+        ),
+      )
+        .resize(size)
+        .png()
+        .toBuffer(),
     );
   }
   for (const f of ["manifest.webmanifest", "offline.html", "offline.css"])

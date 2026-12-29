@@ -3,6 +3,9 @@ export type Format = { format: string; file: string; size?: number };
 export type Book = {
   id: string;
   title: string;
+  media?: "audiobook";
+  duration?: number;
+  narrator?: string;
   authors: string[];
   cover?: string;
   summary?: string;
@@ -13,10 +16,13 @@ export type Book = {
   source?: string;
   isbn?: string;
   goodreads?: string;
+  lookupRevision?: string;
+  lookupEligible?: boolean;
 };
 export type Page = {
   books: Book[];
   total: number;
+  rated?: number;
   next?: string;
   revision?: string;
 };

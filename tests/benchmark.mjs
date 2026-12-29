@@ -45,7 +45,7 @@ try {
     uploadThroughput: -1,
   });
   await page.goto(url);
-  await page.locator(".book").first().waitFor();
+  await page.locator(".library .grid .card").first().waitFor();
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
   });
@@ -53,7 +53,7 @@ try {
     search = [];
   for (let i = 0; i < 20; i++) {
     await page.reload();
-    await page.locator(".book").first().waitFor();
+    await page.locator(".library .grid .card").first().waitFor();
     warm.push(
       await page.evaluate(
         () =>
@@ -65,6 +65,8 @@ try {
       ),
     );
   }
+  await page.getByRole("button", { name: "All (5000)" }).waitFor();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
   const queries = [
     "tomas",
     "volume 05000",
@@ -85,19 +87,17 @@ try {
           const input = document.querySelector("input[type=search]"),
             start = performance.now();
           const events = new MutationObserver(() => {
-            if (
-              document.querySelector(".books")?.getAttribute("aria-busy") ===
-              "false"
-            ) {
+            if (document.querySelector(".result,.results .empty")) {
               events.disconnect();
               requestAnimationFrame(() =>
                 requestAnimationFrame(() => resolve(performance.now() - start)),
               );
             }
           });
-          events.observe(document.querySelector(".books"), {
-            attributes: true,
-            attributeFilter: ["aria-busy"],
+          events.observe(document.querySelector(".page.search"), {
+            childList: true,
+            subtree: true,
+            characterData: true,
           });
           Object.getOwnPropertyDescriptor(
             HTMLInputElement.prototype,
@@ -110,7 +110,7 @@ try {
     search.push(value);
     if (q === "volume 05000")
       assert.equal(
-        await page.locator(".book strong").first().innerText(),
+        await page.locator(".result strong").first().innerText(),
         "Volume 05000",
       );
   }
@@ -134,29 +134,44 @@ try {
     "test-results/benchmark.json",
     JSON.stringify(metrics, null, 2),
   );
-  await page.getByRole("searchbox").fill("");
-  await page.waitForFunction(
-    () =>
-      document.querySelector(".books").getAttribute("aria-busy") === "false",
-  );
-  await page.waitForFunction(() =>
-    document
-      .querySelector(".book strong")
-      ?.textContent?.startsWith("A longer title"),
-  );
+  await page.getByRole("button", { name: "Library", exact: true }).click();
+  await page.locator(".library .grid .cardname").first().waitFor();
   await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
-  await page.waitForFunction(() =>
-    document.documentElement.classList.contains("large"),
+  await page.evaluate(
+    () => new Promise((r) => requestAnimationFrame(() => r())),
   );
   await page.screenshot({ path: "test-results/large-shelf.png" });
   assert(
     await page
-      .locator(".shelf")
+      .locator(".library.page")
       .evaluate((s) => s.scrollWidth <= s.clientWidth),
   );
-  assert((await page.locator(".paper").count()) > 0);
-  await page.locator(".book").first().click();
-  await page.locator(".info h1").waitFor();
+  assert((await page.locator(".no-cover").count()) > 0);
+  await page.locator(".library .grid .card").first().click();
+  await page.locator(".detail h1").waitFor();
+  await page.locator(".real-score").waitFor();
+  await page.evaluate(
+    async () =>
+      await Promise.all(
+        document
+          .getAnimations()
+          .filter((a) => a.effect?.getTiming().iterations === 1)
+          .map((a) => a.finished.catch(() => {})),
+      ),
+  );
+  const outside = await page.locator(".detail").evaluate((d) => {
+    if (d.scrollWidth <= d.clientWidth) return [];
+    return [...d.querySelectorAll("*")]
+      .filter(
+        (el) =>
+          !el.closest(".rail") &&
+          el.getBoundingClientRect().right >
+            d.getBoundingClientRect().right + 1,
+      )
+      .map((el) => [el.className, el.clientWidth])
+      .slice(0, 6);
+  });
+  if (outside.length) console.log("Detail overflow", outside);
   await page.screenshot({ path: "test-results/large-text.png" });
   assert.equal(
     await page

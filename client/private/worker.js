@@ -64,3 +64,30 @@ self.addEventListener("fetch", (event) => {
         (await (await caches.open(cacheName)).match(u.pathname)) || fetch(r))(),
     );
 });
+
+self.addEventListener("push", (event) => {
+  const ready = event.data?.json()?.ready === true;
+  event.waitUntil(
+    self.registration.showNotification("Folio", {
+      body: ready
+        ? "A request is now in your library."
+        : "A request needs your attention.",
+      icon: "/icon-192.png",
+      tag: ready ? "folio-arrived" : "folio-attention",
+    }),
+  );
+});
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(
+    (async () => {
+      const url = new URL("/#/activity", self.location.origin).href;
+      const windows = await self.clients.matchAll({ type: "window" });
+      if (windows.length) {
+        const target = windows[0];
+        await target.focus();
+        target.postMessage("downloads");
+      } else await self.clients.openWindow(url);
+    })(),
+  );
+});

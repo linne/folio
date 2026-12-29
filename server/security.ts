@@ -17,6 +17,12 @@ export class Fault extends Error {
 export const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 export const token = () => randomBytes(32).toString("base64url");
 export const file = (path: string) => readFileSync(path, "utf8").trim();
+export function apiShKeyFromFile(path: string) {
+  const secret = file(path);
+  if (!/^ash_live_[A-Za-z0-9_-]{8,256}$/.test(secret))
+    throw Error("Check the API.SH key file.");
+  return secret;
+}
 export const errorText = (e: unknown) =>
   e instanceof Fault
     ? e.message
@@ -74,7 +80,9 @@ export type Config = {
   loginUser?: string;
   ip: string;
   socket?: string;
+  relay?: string;
   metadata?: string;
+  apiShKey?: string;
   store: string;
   sessionSeconds: number;
   sandbox?: boolean;
@@ -150,11 +158,14 @@ export async function config(env = process.env): Promise<Config> {
     store,
     sessionSeconds,
     storefront,
+    relay: env.FOLIO_RELAY || undefined,
     metadata: env.CALIBRE_METADATA_FILE,
   };
   // An explicitly configured address can label the local bridge. It is
   // never used to route a request or to select a different upstream.
   if (env.CALIBRE_OPDS_ALIAS) c.opdsAlias = base(env.CALIBRE_OPDS_ALIAS);
+  if (env.FOLIO_APISH_KEY_FILE)
+    c.apiShKey = apiShKeyFromFile(env.FOLIO_APISH_KEY_FILE);
   if (env.FOLIO_OPDS_LOGIN_USER_FILE) {
     const user = file(env.FOLIO_OPDS_LOGIN_USER_FILE);
     if (

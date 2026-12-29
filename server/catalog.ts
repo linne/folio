@@ -20,6 +20,7 @@ export type Identifiers = {
 };
 export type Original = { url: string; format: string; size?: number };
 export type Entry = {
+  added?: number;
   id: string;
   title: string;
   authors: string[];
@@ -220,6 +221,7 @@ export function parse(
       authors: all(entry, "author")
         .map((a) => text(a, "name"))
         .filter(Boolean),
+      added: Date.parse(text(entry, "updated")) || undefined,
       summary: plain(text(entry, "summary") || text(entry, "content")),
       cover,
       formats,

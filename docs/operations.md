@@ -82,6 +82,10 @@ Enter only the SMTP password into `secrets/smtp` with a private editor. Keep mod
 
 Remove `KINDLE_TO` and recreate to disable email. No live message is part of automated testing.
 
+## Optional services
+
+For additional audiobook, discovery and rating providers, see [integrations](integrations.md). Include local overrides in protected configuration backups and keep a separate recovery copy of provider credentials. Restoring an exported snapshot requires signing in again and re-enabling any push subscription.
+
 ## Consistent backup
 
 Choose a protected directory. The command below makes a live SQLite snapshot and checks its integrity. Active sessions are stripped from the copy. Encrypt the database and configuration archives before moving them off-host. The database contains private metadata and the encrypted OPDS connection. Keep a separate encrypted backup of the owner key, data key and any SMTP secret in a trusted vault. Check that you can retrieve them. A database alone cannot recover the encrypted credentials.

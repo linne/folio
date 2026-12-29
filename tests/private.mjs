@@ -53,7 +53,7 @@ async function check(engine) {
         );
       });
       if (engine === chromium)
-        await page.screenshot({ path: "test-results/screenshots/" + name + ".png" });
+        await page.screenshot({ path: "test-results/verified/" + name + ".png" });
     };
     const unlock = async (p) => {
       await p.getByLabel("Owner key").fill(f.config.owner);
@@ -62,9 +62,8 @@ async function check(engine) {
     await page.goto(url);
     await unlock(page);
     await role("Connect").click();
-    await page.locator(".book").nth(11).waitFor();
+    await page.locator(".library .grid .card").nth(11).waitFor();
     console.log(engine.name(), "private connect");
-    await role("More options").click();
     await role("Settings").click();
     await page
       .getByLabel("Import CSV")
@@ -75,10 +74,11 @@ async function check(engine) {
     await role("Clear 4 imported ratings").waitFor();
     await role("Close").click();
     await page.waitForFunction(
-      () => document.querySelectorAll(".book .rating").length === 9,
+      () =>
+        document.querySelectorAll(".library .grid .card .rating").length === 9,
     );
     await shot("private-shelf");
-    await page.locator(".book").first().click();
+    await page.locator(".library .grid .card").first().click();
     await role("Send to Kindle").waitFor();
     await shot("private-book");
     assert.equal(files.length, 0);
@@ -139,7 +139,9 @@ async function check(engine) {
     }
     await role("Share file").click();
     await page.getByRole("dialog").waitFor({ state: "hidden" });
+    await role("More options").click();
     await role("PDF").click();
+    await role("Close").click();
     await role("Send to Kindle").click();
     await role("Share file").click();
     await page.getByRole("link", { name: "Open Send to Kindle" }).waitFor();
@@ -162,6 +164,7 @@ async function check(engine) {
     assert.equal(files.length, 2);
     await role("Close").click();
     f.scenario("file-html");
+    await role("More options").click();
     await role("Download PDF").click();
     await role("Retry download").waitFor();
     f.scenario("ok");
@@ -173,44 +176,49 @@ async function check(engine) {
       fs.readFileSync(await download.path()),
       fs.readFileSync("fixtures/files/book-01.pdf"),
     );
-    await role("Back to library").click();
+    await role("Close").click();
+    await role("Back").click();
     if (engine === chromium) {
-      await role("More options").click();
+      await role("Settings").click();
       await role("Update Folio").click();
       await page.waitForEvent("load", { timeout: 3000 }).catch(() => {});
-      await page.locator(".book").nth(11).waitFor();
+      await page.locator(".library .grid .card").nth(11).waitFor();
       assert.equal(files.length, 4);
     }
+    await role("Search").click();
     await page.getByRole("searchbox").fill("ferries");
     await page.waitForFunction(
-      () => document.querySelectorAll(".book").length === 1,
+      () => document.querySelectorAll(".result .hit").length === 1,
     );
-    await page.locator(".book").first().click();
-    await page.locator(".info h1").waitFor();
+    await page.locator(".result .hit").click();
+    await page.locator(".detail h1").waitFor();
     await page.setViewportSize({ width: 844, height: 390 });
     await page.goBack();
+    await page.locator(".detail").waitFor({ state: "detached" });
     assert.equal(await page.getByRole("searchbox").inputValue(), "ferries");
     await page.getByRole("searchbox").fill("");
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.locator(".book").nth(11).waitFor();
-    await page.locator(".shelf").evaluate((el) => (el.scrollTop = 610));
-    await page.locator(".book").nth(4).click();
-    await role("Back to library").click();
-    await page.locator(".shelf").waitFor();
+    await role("Library").click();
+    await page.locator(".library .grid .card").nth(11).waitFor();
+    const shelf = page.locator(".page.library");
+    await shelf.evaluate((el) => (el.scrollTop = 275));
+    await page.locator(".library .grid .card").nth(6).click();
+    const position = await shelf.evaluate((el) => el.scrollTop);
+    assert(position > 100);
+    await role("Back").click();
+    await page.locator(".detail").waitFor({ state: "detached" });
     assert(
-      Math.abs(
-        (await page.locator(".shelf").evaluate((el) => el.scrollTop)) - 610,
-      ) < 10,
+      Math.abs((await shelf.evaluate((el) => el.scrollTop)) - position) < 10,
     );
     f.scenario("broken");
-    await page.locator(".shelf").evaluate((el) => (el.scrollTop = 0));
-    await role("More options").click();
+    await page.locator(".library.page").evaluate((el) => (el.scrollTop = 0));
+    await role("Settings").click();
     await page.getByRole("dialog").getByText("Refresh").click();
-    await page.getByText("Showing saved library").waitFor();
+    await page.getByText(/Showing saved library/).waitFor();
     await shot("saved");
     f.scenario("ok");
     await role("Retry").click();
-    await page.getByText("Showing saved library").waitFor({ state: "hidden" });
+    await page.getByText(/Showing saved library/).waitFor({ state: "hidden" });
     console.log(
       engine.name(),
       "sharing, cancellation, rejection, downloads and recovery",
@@ -244,24 +252,25 @@ async function check(engine) {
       await context.setOffline(true);
       await page.reload();
       await page.getByText("Can’t reach Folio.").waitFor();
-      assert(!(await page.locator(".book").count()));
+      assert(!(await page.locator(".library .grid .card").count()));
       await context.setOffline(false);
       await page.getByText("Retry").click();
-      await page.locator(".book").nth(11).waitFor();
+      await page.locator(".library .grid .card").nth(11).waitFor();
     }
-    await page.locator(".book").first().click();
-    await page.locator(".info h1").waitFor();
+    await page.locator(".library .grid .card").first().click();
+    await page.locator(".detail h1").waitFor();
     lib.db.exec("UPDATE sessions SET expires=0");
     await page.reload();
     await page.getByLabel("Owner key").waitFor();
     await unlock(page);
-    await role("Back to library").click();
-    await role("More options").click();
+    await role("Back").click();
+    await page.locator(".detail").waitFor({ state: "detached" });
+    await role("Settings").click();
     await role("Sign out").click();
     await page.getByLabel("Owner key").waitFor();
     await page.goto(deep);
     await page.getByLabel("Owner key").waitFor();
-    assert.equal(await page.locator(".book").count(), 0);
+    assert.equal(await page.locator(".library .grid .card").count(), 0);
     assert.deepEqual(logs, []);
     console.log(
       engine.name(),

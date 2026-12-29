@@ -1,0 +1,13 @@
+.fallback {
+  max-width: 610px;
+  margin: 9vh auto;
+  padding: 24px;
+}
+.fallback p {
+  margin: 20px 0;
+}
+.fallback a {
+  color: var(--action);
+  font-weight: 600;
+  text-decoration: underline;
+}

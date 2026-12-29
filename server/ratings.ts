@@ -1,7 +1,7 @@
 import { readFileSync, statSync } from "node:fs";
 import type { Entry, Identifiers } from "./catalog.ts";
 import type { Row } from "../client/private/csv.ts";
-import { Fault } from "./security.ts";
+import { Fault, hash } from "./security.ts";
 
 export function isbn(s?: string) {
   let v = (s || "").toUpperCase().replace(/[\s-]/g, "");
@@ -37,6 +37,7 @@ const average = (v?: string) =>
     : undefined;
 export type Layer = Record<string, Identifiers>;
 export type Enriched = Entry & {
+  lookupKey?: string;
   rating: number | null;
   ratingCount?: number;
   source?: string;
@@ -44,6 +45,13 @@ export type Enriched = Entry & {
   goodreads?: string;
   isbn?: string;
 };
+export type Snapshot = {
+  goodreads: string;
+  rating: number;
+  ratingCount?: number;
+  observed: number;
+};
+export type Snapshots = Record<string, Snapshot>;
 export type Import = { rows: Row[]; date: number };
 export function metadata(path: string): Layer {
   if (statSync(path).size > 64 * 1024 * 1024) throw Error();
@@ -60,7 +68,8 @@ export function metadata(path: string): Layer {
       throw Error();
     const uuid = row.uuid.toLowerCase();
     if (out[uuid]) throw Error();
-    const keys: Identifiers = {};
+    const keys: Identifiers =
+      row.identifiers.conflict === true ? { conflict: true } : {};
     for (const field of ["goodreads", "isbn", "grrating", "grvotes"] as const) {
       const val =
         row.identifiers[field] ?? (field === "isbn" ? row.isbn : undefined);
@@ -107,6 +116,7 @@ export function enrich(
   layer: Layer,
   imported: Import,
   checked: number,
+  snapshots: Snapshots = {},
 ) {
   const byGr = new Map<string, Enriched[]>(),
     byIsbn = new Map<string, Enriched[]>();
@@ -129,6 +139,7 @@ export function enrich(
       y = isbn(m.isbn);
     const conflict = !!(
       a.conflict ||
+      m.conflict ||
       (gr && mid && gr !== mid) ||
       (x && y && x !== y)
     );
@@ -152,6 +163,17 @@ export function enrich(
     if (!conflict) {
       add(byGr, book.goodreads, book);
       add(byIsbn, book.isbn, book);
+      if (
+        !(a.goodreads && !gr) &&
+        !(m.goodreads && !mid) &&
+        !(a.isbn && !x) &&
+        !(m.isbn && !y)
+      ) {
+        // Bind a manual lookup to this exact catalog entry, including its edition.
+        book.lookupKey = hash(
+          JSON.stringify([b.id, b.title, b.authors, book.goodreads, book.isbn]),
+        );
+      }
     }
     return book;
   });
@@ -212,6 +234,11 @@ export function enrich(
       isbn13: key || "",
       average: String(value),
     });
+  }
+  for (const book of books) {
+    if (book.rating || !book.lookupKey) continue;
+    const saved = snapshots[book.lookupKey];
+    if (saved) Object.assign(book, saved, { source: "API.SH" });
   }
   return { books, matched, conflict, unmatched };
 }

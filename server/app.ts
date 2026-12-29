@@ -1,3 +1,5 @@
+import { Integrations } from "./integrations.ts";
+import type { Filter } from "../client/private/types.ts";
 import Fastify, { type FastifyRequest, type FastifyReply } from "fastify";
 import cookie from "@fastify/cookie";
 import rateLimit from "@fastify/rate-limit";
@@ -21,6 +23,7 @@ export async function buildApp(c: Config) {
   });
   const lib = new LibraryIndex(c),
     db = lib.db;
+  const integrations = c.relay ? new Integrations(lib) : undefined;
   const cookieName = c.sandbox ? "folio-test" : "__Secure-folio";
   const sessionID = (req: FastifyRequest) =>
     hash(req.cookies[cookieName] || "");
@@ -45,6 +48,7 @@ export async function buildApp(c: Config) {
   };
   app.addHook("onClose", async () => {
     lib.controller.abort();
+    await integrations?.close();
     await lib.job;
     db.close();
   });
@@ -153,12 +157,14 @@ export async function buildApp(c: Config) {
             throw new Fault("Reload Folio to continue.", 403);
         }
       });
+      integrations?.routes(api, sessionID);
       api.get("/session", async (req) => ({
         ...session(req),
         ...lib.status(),
       }));
       api.delete("/session", async (req, res) => {
         db.prepare("DELETE FROM sessions WHERE id=?").run(sessionID(req));
+        integrations?.forget(sessionID(req));
         lib.preview = undefined;
         res.clearCookie(cookieName, protect);
         return { ok: true };
@@ -172,6 +178,7 @@ export async function buildApp(c: Config) {
           if (req.body?.confirm !== true)
             throw new Fault("Confirm disconnect.");
           lib.disconnect();
+          integrations?.clear();
           res.clearCookie(cookieName, protect);
           return { ok: true };
         },
@@ -179,22 +186,65 @@ export async function buildApp(c: Config) {
       api.get("/library", async () => lib.status());
       api.post<{ Body: { auto?: boolean } }>("/refresh", async (req) => {
         lib.start(req.body?.auto);
+        integrations?.tick(!req.body?.auto);
         return lib.status();
       });
-      api.get<{ Querystring: { q?: string; sort?: Sort; after?: string } }>(
-        "/books",
-        async (req) => lib.page(req.query.q, req.query.sort, req.query.after),
+      api.get<{
+        Querystring: {
+          q?: string;
+          sort?: Sort;
+          after?: string;
+          media?: Filter;
+        };
+      }>("/books", async (req) =>
+        integrations?.prefs.audio
+          ? integrations.audio.page(
+              req.query.q,
+              req.query.sort,
+              req.query.after,
+              req.query.media,
+            )
+          : lib.page(req.query.q, req.query.sort, req.query.after),
       );
       api.get<{ Params: { id: string } }>("/books/:id", async (req) =>
-        lib.public(lib.book(req.params.id), req.params.id, true),
+        integrations && req.params.id.startsWith("a-")
+          ? integrations.audio.public(
+              req.params.id,
+              integrations.audio.read(req.params.id, integrations.prefs.audio),
+              true,
+            )
+          : lib.public(lib.book(req.params.id), req.params.id, true),
       );
+      api.post<{
+        Params: { id: string };
+        Body: { revision?: string; link?: unknown };
+      }>(
+        "/books/:id/rating",
+        {
+          bodyLimit: 2048,
+          config: { rateLimit: { max: 6, timeWindow: "1 minute" } },
+        },
+        async (req, res) =>
+          lib.fetchRating(
+            req.params.id,
+            req.body,
+            sessionID(req),
+            requestSignal(res),
+            integrations?.prefs.audio ? integrations.audio : undefined,
+          ),
+      );
+      api.delete("/ratings/apish", async () => lib.clearLookups());
       api.get<{ Params: { id: string } }>(
         "/books/:id/cover",
         async (req, res) => {
-          const { data, type } = await lib.image(
-            req.params.id,
-            requestSignal(res),
-          );
+          const { data, type } =
+            integrations && req.params.id.startsWith("a-")
+              ? await integrations.audio.cover(
+                  req.params.id,
+                  integrations.prefs.audio,
+                  requestSignal(res),
+                )
+              : await lib.image(req.params.id, requestSignal(res));
           return res.type(type).send(data);
         },
       );
@@ -257,5 +307,5 @@ export async function buildApp(c: Config) {
   app.setNotFoundHandler((req, res) =>
     res.code(404).send({ message: "Page not found." }),
   );
-  return { app, lib };
+  return { app, lib, integrations };
 }

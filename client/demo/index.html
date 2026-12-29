@@ -6,13 +6,34 @@
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover"
     />
-    <meta name="theme-color" content="#ffffff" />
+    <meta name="theme-color" content="#faf9f7" />
     <meta name="referrer" content="no-referrer" />
-    <title>Folio Demo</title>
+    <title>Folio v2 · Demo</title>
+    <meta
+      name="description"
+      content="Browse fictional books and audiobooks, sort by rating and try Discover and universal search."
+    />
+    <link
+      vite-ignore
+      rel="alternate"
+      type="text/html"
+      title="Folio screenshot tour"
+      href="/tour.html"
+    />
     <link rel="icon" href="/mark.svg" />
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <main class="fallback">
+        <h1>Folio Demo</h1>
+        <p>
+          Browse ebooks and audiobooks, sort by sample rating and preview Send
+          to Kindle. Search for Drift Atlas to preview a download and follow it
+          into your library.
+        </p>
+        <a href="/tour.html">View the screenshot tour of Folio</a>
+      </main>
+    </div>
     <script type="module" src="./main.tsx"></script>
   </body>
 </html>

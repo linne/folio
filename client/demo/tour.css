@@ -1,0 +1,111 @@
+.tour {
+  background: var(--bg-canvas);
+}
+.tour header,
+.tour main {
+  width: min(1100px, 90%);
+  margin: auto;
+}
+.tour header,
+.tour footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  min-height: 80px;
+}
+.tour header {
+  border-bottom: 1px solid var(--line);
+}
+.tour a:not(.brand) {
+  font-weight: 700;
+  color: var(--green);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.tour h1 {
+  font-size: clamp(2.2rem, 5vw, 3.6rem);
+  margin: clamp(32px, 5vw, 64px) 0 15px;
+  display: block;
+}
+.tour .lede {
+  font-size: clamp(1.07rem, 2vw, 1.26rem);
+  line-height: 1.6;
+  color: var(--muted);
+  max-width: 69ch;
+}
+.tour h2 {
+  margin: 48px 0 24px;
+  font-size: clamp(1.6rem, 3.5vw, 2.1rem);
+}
+.tour section > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(18px, 4vw, 44px);
+}
+.tour section .pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 720px;
+}
+.tour figure {
+  margin: 0;
+}
+.tour figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: 0 5px 20px #18201e0b;
+}
+.tour figcaption {
+  margin: 16px 4px 0;
+  font-size: 1rem;
+  line-height: 1.55;
+  color: var(--muted);
+}
+.tour footer {
+  margin: 38px 0 24px;
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 720px) {
+  .tour section > div,
+  .tour section .pair {
+    grid-template-columns: 1fr;
+    gap: 34px;
+  }
+  .tour figure:not(.desktop) {
+    max-width: 390px;
+    margin: auto;
+  }
+  .tour h2 {
+    padding-top: 26px;
+    border-top: 1px solid var(--line);
+  }
+  .tour footer {
+    flex-wrap: wrap;
+  }
+}
+
+.tour a:not(.brand) {
+  color: var(--action);
+}
+.tour .brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.23rem;
+  font-weight: 700;
+}
+.tour .brand img {
+  border-radius: 10px;
+}
+.tour section .wide {
+  display: block;
+}
+.tour figure img {
+  aspect-ratio: 390/844;
+}
+.tour figure.desktop img {
+  aspect-ratio: 1376/844;
+}

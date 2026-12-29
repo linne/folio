@@ -1,14 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Star, X } from "lucide-react";
 import type { Book, Format } from "./model";
-import "@fontsource/fraunces/latin-400.css";
-import "@fontsource/fraunces/latin-ext-400.css";
-import "@fontsource/dm-sans/latin-400.css";
-import "@fontsource/dm-sans/latin-ext-400.css";
-import "@fontsource/dm-sans/latin-700.css";
-import "@fontsource/dm-sans/latin-ext-700.css";
-import "./style.css";
-
 export function Mark() {
   return (
     <svg
@@ -63,35 +55,6 @@ export function Rating({ book, demo = false }: { book: Book; demo?: boolean }) {
     </span>
   );
 }
-function tint(img: HTMLImageElement) {
-  const c = document.createElement("canvas");
-  c.width = c.height = 12;
-  const ctx = c.getContext("2d")!;
-  ctx.drawImage(img, 0, 0, 12, 12);
-  const pixels = ctx.getImageData(0, 0, 12, 12).data;
-  const bins = new Map<number, number[]>();
-  for (let i = 0; i < pixels.length; i += 4) {
-    const [r, g, b, a] = pixels.subarray(i, i + 4);
-    if (a < 160 || Math.max(r, g, b) - Math.min(r, g, b) < 32) continue;
-    const key = (r >> 6) * 16 + (g >> 6) * 4 + (b >> 6),
-      v = bins.get(key) || [0, 0, 0, 0];
-    v[0] += r;
-    v[1] += g;
-    v[2] += b;
-    v[3]++;
-    bins.set(key, v);
-  }
-  const color = [...bins.values()].sort((x, y) => y[3] - x[3])[0];
-  if (!color) return "#eef1ee";
-  return (
-    "rgb(" +
-    color
-      .slice(0, 3)
-      .map((n) => Math.round(231 + (n / color[3]) * 0.105))
-      .join(",") +
-    ")"
-  );
-}
 export function Cover({
   book,
   hero = false,
@@ -112,19 +75,6 @@ export function Cover({
           loading={hero || priority ? "eager" : "lazy"}
           decoding="async"
           onError={() => setBroken(true)}
-          onLoad={
-            hero
-              ? (e) => {
-                  try {
-                    e.currentTarget
-                      .closest<HTMLElement>(".detail")
-                      ?.style.setProperty("--tint", tint(e.currentTarget));
-                  } catch {
-                    /* Keep the neutral wash. */
-                  }
-                }
-              : undefined
-          }
         />
       ) : (
         <span className="paper">
@@ -156,7 +106,7 @@ export function Modal({
     <dialog
       aria-label={label}
       ref={ref}
-      className={kind}
+      className={"sheet private-sheet " + kind}
       onCancel={(e) => {
         e.preventDefault();
         close();
@@ -165,12 +115,14 @@ export function Modal({
         if (e.target === e.currentTarget) close();
       }}
     >
-      <div className="sheet">
-        <div className="handle" />
-        <button className="icon close" aria-label="Close" onClick={close}>
-          <X />
-        </button>
-        {children}
+      <div>
+        <header>
+          <h2>{label}</h2>
+          <button className="icon close" aria-label="Close" onClick={close}>
+            <X />
+          </button>
+        </header>
+        <div className="sheet-body">{children}</div>
       </div>
     </dialog>
   );

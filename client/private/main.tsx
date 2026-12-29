@@ -1,15 +1,6 @@
 import { createRoot } from "react-dom/client";
-import {
-  createContext,
-  useContext,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
-import { ArrowUpRight } from "lucide-react";
-import { Library, type Provider } from "../shared/Library";
-import { Problem, Rating, type DeliveryProps } from "../shared/ui";
+import { useEffect, useCallback, useRef, useState } from "react";
+import { Problem } from "../shared/ui";
 import {
   api,
   message,
@@ -18,16 +9,15 @@ import {
   type Status,
   type Session,
 } from "./api";
-import { Delivery, Download } from "./Delivery";
-import { Settings } from "./Settings";
-import "./private.css";
-
+import { useIntegrations } from "./Discover";
+import { Workspace } from "./Workspace";
 import { SignIn, Connect } from "./Login";
+import "./private.css";
 
 function Private({ initial, lock }: { initial: Session; lock: () => void }) {
   const [s, update] = useState<Status>(initial),
-    [settings, setSettings] = useState(false),
     [error, fail] = useState("");
+  const tools = useIntegrations(!!s.integrations && s.connected);
   const [pending, setPending] = useState(false);
   useEffect(() => {
     update(initial);
@@ -83,6 +73,8 @@ function Private({ initial, lock }: { initial: Session; lock: () => void }) {
     if (!("serviceWorker" in navigator)) return;
     const waiting = () => setPending(true);
     const blocked = (event: MessageEvent) => {
+      if (event.data === "downloads")
+        window.dispatchEvent(new Event("folio-activity"));
       if (event.data === "close-others")
         fail("Close other Folio windows before updating.");
     };
@@ -108,157 +100,37 @@ function Private({ initial, lock }: { initial: Session; lock: () => void }) {
     }
   }
   if (!s.connected) return <Connect active={s} done={update} />;
-  const provider: Provider = {
-    revision: s.revision,
-    newest: s.newest,
-    indexing: s.scanning && !s.checked,
-    incomplete: !s.checked,
-    page: (q, sort, after) =>
-      api(
-        "books?" +
-          new URLSearchParams({ q, sort, ...(after ? { after } : {}) }),
-      ),
-    detail: (id) =>
-      api<Awaited<ReturnType<Provider["detail"]>>>("books/" + id).catch((e) => {
-        if (e.status === 404) return null;
-        throw e;
-      }),
-    score: (b) => (
-      <>
-        <a
-          className="score"
-          rel="noopener noreferrer"
-          target="_blank"
-          href={
-            "https://www.goodreads.com/" +
-            (b.goodreads
-              ? "book/show/" + b.goodreads
-              : "search?q=" +
-                encodeURIComponent(
-                  b.isbn || b.title + " " + b.authors.join(" "),
-                ))
-          }
-        >
-          <Rating book={b} />
-          {b.rating ? "Goodreads" : "Look up on Goodreads"}
-          {b.ratingCount != null && (
-            <span>{b.ratingCount.toLocaleString("en-US")} ratings</span>
-          )}
-          <ArrowUpRight size={16} />
-        </a>
-        {b.source && b.observed && (
-          <p className="source">
-            From {b.source}　·　Checked{" "}
-            {new Date(b.observed).toLocaleDateString("en-US", {
-              month: "short",
-              day: "numeric",
-              year: "numeric",
-            })}
-          </p>
-        )}
-      </>
-    ),
-    Download,
-    Delivery: PrivateDelivery,
-    refresh: () => refresh(),
-    menu: (close) => (
-      <>
-        <button
-          className="narrow"
-          onClick={() => {
-            close();
-            refresh();
-          }}
-        >
-          Refresh
-        </button>
-        <button
-          onClick={() => {
-            close();
-            setSettings(true);
-          }}
-        >
-          Settings
-        </button>
-        <button
-          onClick={() => {
-            close();
-            logout();
-          }}
-        >
-          Sign out
-        </button>
-        {pending && (
-          <button
-            onClick={() => {
-              close();
-              navigator.serviceWorker.ready.then((r) => {
-                r.waiting?.postMessage("update");
-              });
+  return (
+    <Workspace
+      status={s}
+      tools={tools}
+      error={error}
+      refresh={() => refresh()}
+      logout={logout}
+      update={(state) => {
+        version.current++;
+        update(state);
+      }}
+      disconnect={() => {
+        lock();
+        new BroadcastChannel("folio-session").postMessage("logout");
+      }}
+      upgrade={
+        pending
+          ? () => {
+              navigator.serviceWorker.ready.then((r) =>
+                r.waiting?.postMessage("update"),
+              );
               navigator.serviceWorker.addEventListener(
                 "controllerchange",
                 () => location.reload(),
                 { once: true },
               );
-            }}
-          >
-            Update Folio
-          </button>
-        )}
-      </>
-    ),
-    notice:
-      error || s.error || s.warning ? (
-        <div className="notice" role="status">
-          <span>
-            <strong>
-              {error ||
-                (s.error
-                  ? s.checked
-                    ? "Showing saved library"
-                    : "Indexing incomplete"
-                  : s.warning)}
-            </strong>
-            <small>
-              {s.checked
-                ? "Last updated " + new Date(s.checked).toLocaleString()
-                : s.error}
-            </small>
-          </span>
-          <button className="link" onClick={() => refresh()}>
-            Retry
-          </button>
-        </div>
-      ) : s.scanning && s.checked ? (
-        <p role="status" className="muted">
-          Refreshing…
-        </p>
-      ) : null,
-  };
-  return (
-    <Current.Provider value={s}>
-      <Library provider={provider} />
-      {settings && (
-        <Settings
-          s={s}
-          update={(state) => {
-            version.current++;
-            update(state);
-          }}
-          close={() => setSettings(false)}
-          disconnect={() => {
-            lock();
-            new BroadcastChannel("folio-session").postMessage("logout");
-          }}
-        />
-      )}
-    </Current.Provider>
+            }
+          : undefined
+      }
+    />
   );
-}
-
-const Current = createContext<Status | null>(null);
-function PrivateDelivery(props: DeliveryProps) {
-  return <Delivery {...props} status={useContext(Current)!} />;
 }
 function App() {
   const [session, setSession] = useState<Session | null>(),

@@ -16,7 +16,7 @@ npm run test:e2e
 npm run pack:demo
 ```
 
-After installing the dependencies and browsers, run the entire suite with `npm run verify`.
+After installing the dependencies and browsers, run the entire suite with `npm run verify`. This includes the discovery relay, rating provider, screenshot tour, simulated imports and all 13 fictional file downloads. The providers are test doubles.
 
 On Linux, Playwright may also need system libraries. On a disposable CI runner, use `npx playwright install --with-deps chromium webkit`. For a quick UI review, `npm run demo` serves the static build on loopback.
 
