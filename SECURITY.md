@@ -13,6 +13,7 @@ Use the latest maintained version on `main`. Run one instance per owner behind a
 - Keep the Docker port on host loopback. Use a dedicated private hostname and an access-controlled proxy. Disable request body logging and API caching at the proxy.
 - Grant the Calibre account only the permissions needed for catalog access and downloads. Anyone who signs in through the optional direct OPDS login has full Folio owner access.
 - Protect the SQLite volume, configuration and backups. The upstream password is encrypted. Indexed titles and metadata are readable by a server administrator. Store the encryption key separately from database snapshots.
+- A Shelfmark API key has administrator access. Use a trusted private HTTPS service, restrict secret files to the container user and only enable providers you trust. Anyone with an authenticated Folio session can request items through a connected Shelfmark account. A dedicated Audiobookshelf account should have read access to just the selected library.
 - If a device is lost, [revoke sessions](docs/operations.md#update-and-uninstall). For a suspected credential leak, isolate Folio, rotate the affected keys and upstream credentials, and reconfigure the connection. Disconnect before replacing the storage key. Keep a protected recovery copy first.
 
 See [operations](docs/operations.md) for installation, backup and recovery commands.

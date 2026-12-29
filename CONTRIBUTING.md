@@ -2,6 +2,10 @@
 
 Keep the common task simple. A reader should be able to open a book, tap **Send to Kindle** and reach the system share sheet on the next tap. Use synthetic books, local feeds and a mail sink for all development and screenshots.
 
+## Feedback
+
+For a question or first impression, use [Discussions](https://github.com/linne/folio/discussions). Tell us which part of the demo or installation you tried, what you expected and what happened. For a repeatable bug or a concrete feature, use [the issue forms](https://github.com/linne/folio/issues/new/choose). These conversations are public. Please use fictional examples.
+
 ## Run the checks
 
 Use Node.js 24.24, npm, Python 3.10 or later, curl with Digest support and Git. Run these commands from a clean checkout.
@@ -32,6 +36,6 @@ The [workflow template](docs/github-actions.yml) runs the verification steps and
 
 ## Open a pull request
 
-Fork the project, use a short branch name and explain the reader problem your change solves. Include test results and fictional screenshots for visible changes. Mention any new configuration, migration and rollback steps. Keep API access read-only.
+Fork the project, use a short branch name and explain the reader problem your change solves. Include test results and fictional screenshots for visible changes. Mention any new configuration, migration and rollback steps. Keep catalog access read-only. External actions require explicit intent and test doubles.
 
 Before pushing, run `git diff --cached --check` and review each staged file. Never include a real server address, database, CSV export, downloaded book, owner key, credential, browser profile or deployment override. Report vulnerabilities [privately](SECURITY.md). Contributions use the project's [MIT license](LICENSE).

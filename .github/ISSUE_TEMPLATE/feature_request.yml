@@ -1,0 +1,37 @@
+name: Feature request
+description: Suggest a change that would make browsing, finding or sending a book easier.
+title: "[Idea] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This is public. Use fictional examples and leave out credentials, addresses and real library data.
+        For an early idea or question, start a [discussion](https://github.com/linne/folio/discussions).
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where would this help?
+      options:
+        - First install
+        - Library and search
+        - Discover and Activity
+        - Audiobooks
+        - Send to Kindle
+        - Accessibility
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe the moment you got stuck and what you do today.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What would make that easier?
+      description: A quick example using the demo library is enough.
+    validations:
+      required: true

@@ -45,6 +45,7 @@ export type Job = Item & {
 };
 export type Integrations = {
   prefs: Preferences;
+  available?: Pick<Preferences, "find" | "audio">;
   count: number;
   audioChecked: number;
   audioError: boolean;

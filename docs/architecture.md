@@ -2,7 +2,7 @@
 
 ## Shared interface
 
-The React components in `client/shared/v2` render Library, Discover, Search, book details and Activity. Each Vite entry point provides a session. The static version uses an in-memory queue of fictional items. The self-hosted version uses authenticated requests and optional relay capabilities. Only a source-scoped ID or a fictional ID appears in a book link.
+The React components in `client/shared/v2` render Library, Discover, Search, book details and Activity. Each Vite entry point provides a session. The static version uses an in-memory queue of fictional items. The self-hosted version uses authenticated requests and optional provider capabilities. Only a source-scoped ID or a fictional ID appears in a book link.
 
 The library stays mounted behind the detail screen. Search terms and pending Kindle handoffs stay in memory. The browser stores display choices and opaque IDs for favourites, reading marks and the reading list. Search and sort run on the in-memory metadata. A revision-bound cursor loads 48 records at a time. The first page can render immediately while Folio reads the rest. A revision change restarts that read. After initial indexing, a failed read leaves the last completed collection intact. The grid renders additional rows as the user scrolls. File links and full descriptions load on demand.
 
@@ -18,6 +18,12 @@ The private adapter joins an ebook and audiobook only on unambiguous title and a
 6. CSV parsing occurs in the browser. The API accepts only minimized fields. Preview IDs expire after five minutes and bind to the session and catalog revision. Duplicate ISBNs, contradictory IDs and invalid scores do not supply community averages. The observation time records when Folio checked the data.
 7. `server/files.ts` checks content type, file signatures and limits. The original route streams downloads. Share preparation is memory-bounded and cancellable. `server/mail.ts` constructs the complete MIME email before contacting the fixed SMTP server. A unique intent and binding are persisted before submission. An interrupted submission becomes unknown on restart. Another confirmation of the same book, file and destination is blocked for 60 seconds. Existing SMTP acceptance cannot be recalled by disconnecting.
 8. A versioned service worker caches only enumerated JS, CSS, local fonts, icons and the offline document. Navigations use the network first. API calls, queries, mutations, links and books bypass the cache. When a worker is waiting, use Update Folio from Settings with only one window open, or close all windows and reopen. The worker never queues a transfer.
+
+## Optional providers
+
+The private service can call Shelfmark and Audiobookshelf directly through `server/providers.ts` or use an existing local adapter via `server/bridge.ts`. Only the operator chooses upstream URLs and secret files. The browser sees the enabled features and sanitized results. The direct client rejects redirects and caps responses. A failed audiobook page leaves the complete previous catalog intact.
+
+Shelfmark receives searches only on explicit discovery. Its raw releases stay in memory for selection by opaque handle. A separate session check and confirmation precede submission. Folio writes a pending job before dispatch and never automatically retries a lost acknowledgement. A completed transfer stays separate from a matching Calibre or Audiobookshelf record. The direct connector trusts the operator's Shelfmark installation for its configured sources, constraints and downstream import policy.
 
 ## Static build
 

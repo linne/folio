@@ -34,7 +34,13 @@ jobs:
       - run: npm run notices && git diff --exit-code -- THIRD_PARTY_NOTICES.txt
       - run: npx playwright install --with-deps chromium webkit
       - run: npm run test:e2e
+      - run: npm run test:ratings
+      - run: npm run test:discovery
+      - run: node tests/demo-tour.mjs && node tests/demo-discovery.mjs
       - run: npm run pack:demo
+      - run: python3 -B scripts/pack-install.py
+      - run: sh scripts/setup.sh
+      - run: docker compose -f compose.yaml -f compose.providers.yaml config -q
       - run: docker compose --env-file .env.example config -q
       - run: docker compose --env-file .env.example build folio
       - run: git diff --exit-code

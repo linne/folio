@@ -131,6 +131,14 @@ async function flow(engine) {
     );
     await fresh();
     await btn("Settings").click();
+    const feedback = page.getByRole("link", {
+      name: "Give feedback on GitHub",
+    });
+    assert.equal(
+      await feedback.getAttribute("href"),
+      "https://github.com/linne/folio/discussions",
+    );
+    assert.match((await feedback.getAttribute("rel")) || "", /noreferrer/);
     await page.getByLabel("Fail next download").check();
     await shot("settings", true);
     await btn("Done").click();

@@ -11,6 +11,7 @@ import {
   List,
   RotateCcw,
   Images,
+  MessageSquare,
 } from "lucide-react";
 
 export function SortSheet() {
@@ -103,6 +104,16 @@ export function Settings() {
         Activity
         <ChevronRight className="end" />
       </button>
+      <a
+        className="line"
+        href="https://github.com/linne/folio/discussions"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        <MessageSquare />
+        Give feedback on GitHub
+        <ChevronRight className="end" />
+      </a>
       <h3>Appearance</h3>
       <div className="switch">
         {(["system", "light", "dark"] as const).map((theme) => (
@@ -185,7 +196,7 @@ export function Help() {
       </p>
       <a
         className="primary"
-        href="https://github.com/linne/folio"
+        href="https://github.com/linne/folio#self-host-with-docker"
         target="_blank"
         rel="noopener noreferrer"
       >

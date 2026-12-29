@@ -40,7 +40,7 @@ const failures: Record<string, string> = {
   changed: "This edition expired. Search again.",
   storage: "Check storage space and mounts before trying again.",
   sync: "The transfer service needs attention.",
-  duplicate: "Already queued or on the seedbox. Check Shelfmark.",
+  duplicate: "Already in Shelfmark. Check Activity before trying again.",
   account: "This edition exceeds the current tracker limits.",
   checks: "Couldn’t verify eligibility or storage. Nothing submitted.",
   edition: "Files don’t match the selected edition. Choose another.",
@@ -127,8 +127,25 @@ export class Integrations {
   ready() {
     return !!this.lib.value("connection", "") && !this.#closed;
   }
+  get capabilities() {
+    const provider = this.lib.c.relay;
+    return typeof provider === "object"
+      ? provider.capabilities
+      : { audio: true, find: true };
+  }
   get prefs() {
-    return this.lib.value<Preferences>("integrations", defaults);
+    const p = this.lib.value<Preferences>("integrations", defaults),
+      available = this.capabilities;
+    return {
+      ...p,
+      audio: available.audio && p.audio,
+      find: available.find && p.find,
+    };
+  }
+  resetOffers() {
+    this.#offers.clear();
+    const provider = this.lib.c.relay;
+    if (typeof provider === "object") provider.reset();
   }
   jobs(): Job[] {
     return this.lib.db
@@ -147,6 +164,7 @@ export class Integrations {
       prefs = this.prefs;
     return {
       prefs,
+      available: this.capabilities,
       count: prefs.audio ? this.audio.count : 0,
       audioChecked: lib.value("audioChecked", 0),
       audioError: prefs.audio && lib.value("audioError", false),
@@ -167,7 +185,7 @@ export class Integrations {
       if (x.session === session) this.#offers.delete(id);
   }
   clear() {
-    this.#offers.clear();
+    this.resetOffers();
     this.#index.clear();
     this.#audioKey = this.#ebookKey = "";
     this.lib.db.exec(
@@ -432,7 +450,9 @@ export class Integrations {
     const data = await call<Results & { busy?: boolean }>(
       this.lib.c.relay!,
       "search",
-      { q: q.trim() },
+      typeof this.lib.c.relay === "string"
+        ? { q: q.trim() }
+        : { q: q.trim(), audio: this.prefs.audio },
       signal,
     ).catch(() => {
       throw new Fault(
@@ -536,9 +556,17 @@ export class Integrations {
       )
         throw new Fault("Invalid preferences.");
       const { audio, find, language, ebook, audiobook } = p;
-      this.lib.set("integrations", { audio, find, language, ebook, audiobook });
-      if (!find) {
-        this.#offers.clear();
+      const previous = this.lib.value<Preferences>("integrations", defaults);
+      const available = this.capabilities;
+      this.lib.set("integrations", {
+        audio: available.audio ? audio : previous.audio,
+        find: available.find ? find : previous.find,
+        language,
+        ebook,
+        audiobook,
+      });
+      if (!this.prefs.find) {
+        this.resetOffers();
         this.lib.db.exec("DELETE FROM devices");
       }
       this.tick(true);

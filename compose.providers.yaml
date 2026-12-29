@@ -1,0 +1,17 @@
+# Copy to compose.override.yaml or merge into your own local override.
+services:
+  folio:
+    environment:
+      ABS_URL: ${ABS_URL:-}
+      ABS_LIBRARY_ID: ${ABS_LIBRARY_ID:-}
+      ABS_TOKEN_FILE: /run/secrets/audiobookshelf
+      SHELFMARK_URL: ${SHELFMARK_URL:-}
+      SHELFMARK_SOURCES: ${SHELFMARK_SOURCES:-prowlarr}
+      SHELFMARK_KEY_FILE: /run/secrets/shelfmark
+      FOLIO_PROVIDER_HTTP: ${FOLIO_PROVIDER_HTTP:-0}
+    secrets: [audiobookshelf, shelfmark]
+secrets:
+  audiobookshelf:
+    file: ./secrets/audiobookshelf
+  shelfmark:
+    file: ./secrets/shelfmark

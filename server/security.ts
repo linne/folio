@@ -4,6 +4,7 @@ import {
   createCipheriv,
   createDecipheriv,
 } from "node:crypto";
+import { configuredRelay, type Providers } from "./providers.ts";
 import { readFileSync } from "node:fs";
 import { lookup } from "node:dns/promises";
 import { isIPv4 } from "node:net";
@@ -80,7 +81,7 @@ export type Config = {
   loginUser?: string;
   ip: string;
   socket?: string;
-  relay?: string;
+  relay?: string | Providers;
   metadata?: string;
   apiShKey?: string;
   store: string;
@@ -158,7 +159,7 @@ export async function config(env = process.env): Promise<Config> {
     store,
     sessionSeconds,
     storefront,
-    relay: env.FOLIO_RELAY || undefined,
+    relay: configuredRelay(env),
     metadata: env.CALIBRE_METADATA_FILE,
   };
   // An explicitly configured address can label the local bridge. It is

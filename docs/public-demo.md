@@ -4,6 +4,8 @@ The ZIP contains the site at its root. Serve only the contents of this archive. 
 
 The [hosted preview](https://folio-sample-library.vercel.app/) and [screenshot tour](https://folio-sample-library.vercel.app/tour.html) use only the sample catalog. Reloading clears the queue and any simulated arrivals. Choose **Reset demo** in Settings to clear display choices and reading marks.
 
+The demo’s **Settings → Give feedback on GitHub** link opens the public Discussions page in a separate tab. No search, library state or form values are sent with it.
+
 ## Rebuild and inspect
 
 Use a clean source tree with Node 24, Python 3.10 or newer and no private configuration. The private entry point and server directory are unnecessary.

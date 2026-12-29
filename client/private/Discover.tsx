@@ -94,15 +94,17 @@ export function IntegrationSettings({
   return (
     <div className="integrationPrefs">
       <h3>Library & downloads</h3>
-      <label className="check">
-        <input
-          type="checkbox"
-          disabled={busy}
-          checked={p.audio}
-          onChange={() => change({ audio: !p.audio })}
-        />
-        Audiobookshelf
-      </label>
+      {data.available?.audio !== false && (
+        <label className="check">
+          <input
+            type="checkbox"
+            disabled={busy}
+            checked={p.audio}
+            onChange={() => change({ audio: !p.audio })}
+          />
+          Audiobookshelf
+        </label>
+      )}
       {p.audio && (
         <p>
           {data.audioError
@@ -112,15 +114,17 @@ export function IntegrationSettings({
               : data.count + " recordings · Read only"}
         </p>
       )}
-      <label className="check">
-        <input
-          type="checkbox"
-          disabled={busy}
-          checked={p.find}
-          onChange={() => change({ find: !p.find })}
-        />
-        Find more with Shelfmark
-      </label>
+      {data.available?.find !== false && (
+        <label className="check">
+          <input
+            type="checkbox"
+            disabled={busy}
+            checked={p.find}
+            onChange={() => change({ find: !p.find })}
+          />
+          Find more with Shelfmark
+        </label>
+      )}
       {p.find && (
         <>
           <p>

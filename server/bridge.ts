@@ -1,24 +1,34 @@
 import { request } from "node:http";
+import type { Providers } from "./providers.ts";
 import { Fault } from "./security.ts";
 
 export function call<T>(
-  socketPath: string,
+  socketPath: string | Providers,
   path: string,
   data: unknown = {},
   signal?: AbortSignal,
 ): Promise<T> {
+  const timeout = AbortSignal.timeout(
+    path === "submit" ? 175000 : path === "search" ? 105000 : 40000,
+  );
+  const deadline = signal ? AbortSignal.any([signal, timeout]) : timeout;
+  if (typeof socketPath !== "string") {
+    return socketPath
+      .call(path, data, deadline)
+      .then((result) => result as T)
+      .catch(() => {
+        throw new Fault("The library service is unavailable.", 503);
+      });
+  }
   return new Promise((resolve, reject) => {
     const body = Buffer.from(JSON.stringify(data));
-    const timeout = AbortSignal.timeout(
-      path === "submit" ? 175000 : path === "search" ? 105000 : 40000,
-    );
     const req = request(
       {
         socketPath,
         method: "POST",
         path: "/" + path,
         agent: false,
-        signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+        signal: deadline,
         headers: {
           "content-type": "application/json",
           "content-length": body.length,
