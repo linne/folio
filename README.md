@@ -4,7 +4,7 @@ A modern, mobile-first self-hosted frontend for Calibre, Calibre-Web, Audiobooks
 
 Browse your library, see Goodreads community ratings and choose an edition to add. Tap **Send to Kindle** to prepare an ebook, then confirm in the share sheet or by email. Reading and listening stay in your usual apps. One owner, one private server, [MIT license](LICENSE).
 
-[Interactive demo](https://folio-sample-library.vercel.app/) · [Screenshot tour](https://folio-sample-library.vercel.app/tour.html) · [Self-host](#self-host-with-docker) · [Agent setup](#ai-agent--mcp-integration) · [Give feedback](https://github.com/linne/folio/discussions)
+[Website](https://folio-pocket-preview.vercel.app/) · [Interactive demo](https://folio-sample-library.vercel.app/) · [Screenshot tour](https://folio-sample-library.vercel.app/tour.html) · [Self-host](#self-host-with-docker) · [Agent setup](#ai-agent--mcp-integration) · [Give feedback](https://github.com/linne/folio/discussions)
 
 <p>
   <img src="client/demo/tour-v2/shelf-light-390.webp" width="31%" alt="Fictional books on the Folio shelf">
@@ -14,7 +14,23 @@ Browse your library, see Goodreads community ratings and choose an edition to ad
 
 ## Self-host with Docker
 
-Start in the **full v2.2.0 source checkout**. You need Docker Compose v2, OpenSSL, a private HTTPS address and an OPDS feed accessible from Docker. Keep an existing installation’s keys, project name, overrides and storage. [Back up before upgrading](docs/operations.md#consistent-backup).
+You need Docker Compose v2, OpenSSL, a private HTTPS address and an OPDS feed accessible from Docker. Already running Folio? [Back up before upgrading](docs/operations.md#consistent-backup). Keep your keys, project name, overrides and storage.
+
+### Install a prebuilt image
+
+On Linux AMD64 or ARM64, download [the installer ZIP](https://github.com/linne/folio/releases/download/v2.2.0/folio-2.2.0-install.zip) and compare its SHA-256 with [the release checksums](https://github.com/linne/folio/releases/download/v2.2.0/SHA256SUMS). Extract it into a new private directory. Run these commands there. The loader downloads and verifies the matching image. Give UID 1000 [read access](docs/nas.md#before-you-start) to the mounted files before starting Folio.
+
+```sh
+sh scripts/setup.sh --wizard
+sh scripts/load-image.sh
+docker compose config -q
+docker compose up -d --no-build --pull never --wait
+curl -fsS http://127.0.0.1:4318/api/health
+```
+
+### Build from source
+
+Start in the [full v2.2.0 source checkout](https://github.com/linne/folio/tree/v2.2.0).
 
 1. Run `sh scripts/setup.sh`. It creates missing secrets and a private `.env`. Set `FOLIO_ORIGIN` and `CALIBRE_BASE_URL` there. Leave the image set to `folio:2.2.0` for a versioned local build. Give UID 1000 [read access](docs/nas.md#before-you-start) to the mounted files.
 2. Use the included [compose.yaml](compose.yaml) for a normal install, or save this compact equivalent as `docker-compose.yml` in the source root. It builds the image here. No registry download of Folio is required.
@@ -92,7 +108,7 @@ Adjust 4318 if you changed the host port. Expect HTTP 200 and the version, overa
 
 ## Interactive Live Demo
 
-[Open the fictional library](https://folio-sample-library.vercel.app/) or [view the desktop layout](client/demo/tour-v2/shelf-light-1376.webp). The hosted preview may run an earlier build. For these exact scenarios, [run this checkout locally](#run-locally). Use **Settings → Reset demo** between scenarios. All transfers, imports, listening and sends are simulated. Only the 13 fictional samples download.
+[Open the fictional library](https://folio-sample-library.vercel.app/), [view the desktop layout](client/demo/tour-v2/shelf-light-1376.webp) or [run this checkout locally](#run-locally). Use **Settings → Reset demo** between scenarios. All transfers, imports, listening and sends are simulated. Only the 13 fictional samples download.
 
 | Scenario | Try it |
 | --- | --- |
