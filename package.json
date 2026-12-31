@@ -55,6 +55,11 @@
     "web-push": "4.0.0",
     "zod": "4.6.7"
   },
+  "overrides": {
+    "@fastify/static@11.0.0": {
+      "glob": "15.0.14"
+    }
+  },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
     "@modelcontextprotocol/client": "2.6.0",
