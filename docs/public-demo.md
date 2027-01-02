@@ -2,7 +2,7 @@
 
 The ZIP contains the site at its root. Serve only the contents of this archive. Keep local configuration, tests and the private service off the static host.
 
-The [hosted preview](https://folio-sample-library.vercel.app/) and [screenshot tour](https://folio-sample-library.vercel.app/tour.html) use only the sample catalog. Reloading clears normal simulated jobs. Unresolved failures survive a reload in the same tab. The demo rebuilds them from fictional catalog IDs. Choose **Reset demo** in Settings to clear those failures, display choices and reading marks.
+The [Folio website](https://foliopocket.app/) links to the [interactive demo](https://demo.foliopocket.app/) and [screenshot tour](https://demo.foliopocket.app/tour.html). Both use only the sample catalog. Reloading clears normal simulated jobs. Unresolved failures survive a reload in the same tab. The demo rebuilds them from fictional catalog IDs. Choose **Reset demo** in Settings to clear those failures, display choices and reading marks.
 
 The demo’s **Settings → Give feedback on GitHub** link opens the public Discussions page in a separate tab. No search, library state or form values are sent with it.
 
@@ -22,6 +22,17 @@ npm run preview:demo
 After interface changes, review all twelve fictional captures in `test-results/v2/` before running `node scripts/demo-tour.mjs`. This refreshes the tour images and their hashes. Build, audit and test again.
 
 The publisher should review the output inventory in `dist/audit.json`, which remains outside the site. Open the local preview and verify the browser request list. From the complete development tree run the full browser suite before publishing. After any asset change rerun the audit. Hashes cover the exact 26 sample files, including the 13 downloads.
+
+## Check the live Folio demo
+
+After building and auditing the same version as the public site, run these checks from the repository root. They compare the published files with the local build, check the screenshot tour and exercise the fictional download workflow.
+
+```sh
+SITE=https://demo.foliopocket.app
+node tests/demo-public.mjs "$SITE"
+node tests/demo-tour.mjs "$SITE"
+node tests/demo-discovery.mjs "$SITE"
+```
 
 ## Cloudflare Pages Direct Upload
 

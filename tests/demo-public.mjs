@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import assert from "node:assert/strict";
+import { demoOrigin } from "./demo-origin.mjs";
 
-const url = process.argv[2];
-assert.match(url, /^https:\/\/folio-[a-z0-9-]+\.vercel\.app$/);
+const url = demoOrigin(process.argv[2]);
 const { files } = JSON.parse(fs.readFileSync("dist/audit.json"));
 const queue = Object.entries(files).filter(([k]) => k !== "_headers");
 const verified = [];

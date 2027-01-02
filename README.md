@@ -4,7 +4,9 @@ A modern, mobile-first self-hosted frontend for Calibre, Calibre-Web, Audiobooks
 
 Browse your library, see Goodreads community ratings and choose an edition to add. Tap **Send to Kindle** to prepare an ebook, then confirm in the share sheet or by email. Reading and listening stay in your usual apps. One owner, one private server, [MIT license](LICENSE).
 
-[Website](https://folio-pocket-preview.vercel.app/) · [Interactive demo](https://folio-sample-library.vercel.app/) · [Screenshot tour](https://folio-sample-library.vercel.app/tour.html) · [Self-host](#self-host-with-docker) · [Agent setup](#ai-agent--mcp-integration) · [Give feedback](https://github.com/linne/folio/discussions)
+[Website](https://foliopocket.app/) · [Interactive demo](https://demo.foliopocket.app/) · [Screenshot tour](https://demo.foliopocket.app/tour.html) · [Self-host](#self-host-with-docker) · [Agent setup](#ai-agent--mcp-integration) · [Give feedback](https://github.com/linne/folio/discussions)
+
+**Try it on your phone.** [Open Search](https://demo.foliopocket.app/#/search), look up **Drift Atlas** and choose **Add to Library**. Follow the simulated import in Activity, then preview **Send to Kindle**. The demo uses fictional books and needs no account.
 
 <p>
   <img src="client/demo/tour-v2/shelf-light-390.webp" width="31%" alt="Fictional books on the Folio shelf">
@@ -108,7 +110,7 @@ Adjust 4318 if you changed the host port. Expect HTTP 200 and the version, overa
 
 ## Interactive Live Demo
 
-[Open the fictional library](https://folio-sample-library.vercel.app/), [view the desktop layout](client/demo/tour-v2/shelf-light-1376.webp) or [run this checkout locally](#run-locally). Use **Settings → Reset demo** between scenarios. All transfers, imports, listening and sends are simulated. Only the 13 fictional samples download.
+[Open the fictional library](https://demo.foliopocket.app/), [view the desktop layout](client/demo/tour-v2/shelf-light-1376.webp) or [run this checkout locally](#run-locally). Use **Settings → Reset demo** between scenarios. All transfers, imports, listening and sends are simulated. Only the 13 fictional samples download.
 
 | Scenario | Try it |
 | --- | --- |

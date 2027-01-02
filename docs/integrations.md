@@ -26,7 +26,7 @@ Check with `docker compose config -q` and recreate with `docker compose up -d --
 
 ## Shelfmark and Audiobookshelf
 
-Use either or both. Folio connects from its private backend. The [fictional demo](https://folio-sample-library.vercel.app/) never calls these servers. No external relay or Python server is needed.
+Use either or both. Folio connects from its private backend. The [fictional demo](https://demo.foliopocket.app/) never calls these servers. No external relay or Python server is needed.
 
 1. Run `sh scripts/setup.sh` in your private installation. This adds empty credential files if missing. Keep the existing owner and storage keys. If upgrading, make a [backup](operations.md#consistent-backup) first.
 2. Copy `compose.providers.yaml` to `compose.override.yaml`. If you have an override, merge its environment entries, file mounts and top-level secret definitions instead of replacing it. Leave `FOLIO_RELAY` blank for direct connections.

@@ -2,8 +2,9 @@ import { chromium } from "playwright";
 import { preview } from "../scripts/static.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-const live = process.argv[2];
-if (live) assert.match(live, /^https:\/\/folio-[a-z0-9-]+\.vercel\.app$/);
+import { demoOrigin } from "./demo-origin.mjs";
+
+const live = process.argv[2] && demoOrigin(process.argv[2]);
 const { app, url } = live ? { url: live } : await preview(0);
 const { files } = JSON.parse(fs.readFileSync("dist/audit.json"));
 const browser = await chromium.launch();

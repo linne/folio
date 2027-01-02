@@ -3,10 +3,9 @@ import { preview } from "../scripts/static.mjs";
 import { instrument } from "./demo-utils.mjs";
 import fs from "node:fs";
 import assert from "node:assert/strict";
-const live = process.argv[2]?.startsWith("https://")
-  ? process.argv[2]
-  : undefined;
-if (live) assert.match(live, /^https:\/\/folio-[a-z0-9-]+\.vercel\.app$/);
+import { demoOrigin } from "./demo-origin.mjs";
+
+const live = process.argv[2] && demoOrigin(process.argv[2]);
 const { app, url } = live ? { url: live } : await preview(0);
 const samples = JSON.parse(fs.readFileSync("demo-data/catalog.json")).books;
 async function flow(engine) {
